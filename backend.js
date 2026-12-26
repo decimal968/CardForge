@@ -359,7 +359,7 @@ function raceAbort(promise, signal, ms) {
   });
 }
 
-async function generateText(messages, userId, signal) {
+async function quietText(messages, userId, signal) {
   const s = await loadSettings(userId);
   let res;
   try {
@@ -407,7 +407,7 @@ async function streamText(messages, userId, signal, onPartial) {
     if (!userAbort && !timedOut) {
       if (!text && !reasoning) {
         clearTimeout(timer);
-        return { text: await generateText(messages, userId, signal), reasoning: "", aborted: false };
+        return { text: await quietText(messages, userId, signal), reasoning: "", aborted: false };
       }
       throw err;
     }
@@ -419,6 +419,15 @@ async function streamText(messages, userId, signal, onPartial) {
   if (userAbort) return { text: text.trim(), reasoning: reasoning.trim(), aborted: true };
   onPartial(text, reasoning);
   return { text: text.trim(), raw: text, reasoning: reasoning.trim(), aborted: false };
+}
+
+// Same streaming route as the chat: some connections return nothing to non-streaming calls.
+async function generateText(messages, userId, signal) {
+  const { text, reasoning, aborted } = await streamText(messages, userId, signal, () => {});
+  if (aborted) throw Object.assign(new Error("Cancelled."), { cancelled: true });
+  if (text) return text;
+  if (reasoning) throw new Error("the model spent its whole reply thinking. Turn reasoning off or raise max response tokens in Settings");
+  return quietText(messages, userId, signal);
 }
 
 // ---------- cards ----------
