@@ -1,4 +1,4 @@
-// Card Forge frontend (v0.6). Plain ESM, no build step.
+// Card Forge frontend (v0.10). Plain ESM, no build step.
 // Lives in a Lumiverse sidebar tab (floating panel fallback). Styled with Lumiverse theme variables.
 
 const ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l1-4 8-8 3 3-8 8z"/><path d="M11 6l3 3"/><path d="M15 14v4M13 16h4"/></svg>';
@@ -21,90 +21,106 @@ const CSS = `
   font-family:var(--lumiverse-font-family,system-ui,sans-serif);font-size:14px;line-height:1.5;color:var(--text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-.app{display:flex;flex-direction:column;height:100%;min-height:440px;position:relative}
-header{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.app{display:flex;flex-direction:column;height:100%;min-height:440px;position:relative;--line:var(--border);--r2:calc(var(--r) - 2px)}
+header{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:8px}
-.title{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.title b{font-size:15px;letter-spacing:.2px}
-.chip{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--pri-t);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border:1px solid var(--border);border-radius:var(--r);background:var(--fill)}
+.mark{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--pri-t);color:var(--pri)}.mark svg{width:20px;height:20px}
+.title{flex:1;min-width:0;display:flex;flex-direction:column}.title b{font-size:15px;line-height:1.25}
+.chip{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #menu::after{content:" \\25BE"}#menu.open::after{content:" \\25B4"}.nav button{min-width:0;padding:5px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{display:flex;flex-direction:column;flex:1;min-height:0}
-button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--border);background:var(--fill);border-radius:calc(var(--r) - 2px);padding:6px 11px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--fill);border-radius:var(--r2);padding:7px 12px;min-height:36px}
 button:hover:not(:disabled){border-color:var(--pri)}
-button:disabled{opacity:.45;cursor:default}
-button.ghost{background:transparent;padding:5px 8px;font-size:13px}
+button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.ghost{background:transparent;font-size:13px}
 button.primary{background:var(--pri);border-color:var(--pri);color:var(--pri-c);font-weight:600}
 button.stop,button.danger{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:600}
-button.mini{font-size:11.5px;padding:0 8px;background:transparent;color:var(--dim)}
-button.mini:hover:not(:disabled){color:var(--text)}
-textarea,input,select{width:100%;font:inherit;color:var(--text);background:var(--fill);border:1px solid var(--border);border-radius:calc(var(--r) - 2px);padding:8px 10px;outline:none}
+button.mini{font-size:12px;min-height:28px;padding:0 8px;background:transparent;border-color:transparent;color:var(--muted)}
+textarea,input,select{width:100%;font:inherit;color:var(--text);background:var(--fill);border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px;outline:none}
 textarea{resize:vertical}
 textarea:focus,input:focus,select:focus{border-color:var(--pri)}
 select option{background:var(--elev);color:var(--text)}
-.log{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:14px}
-.hint{margin:auto;max-width:300px;text-align:center;color:var(--dim)}
-.hint b{display:block;color:var(--muted);margin-bottom:6px;font-size:15px}
-.row{display:flex;flex-direction:column;gap:5px;max-width:92%}
-.row.user{align-self:flex-end;align-items:flex-end}.row.assistant{align-self:flex-start;align-items:flex-start}
-.bubble{padding:9px 13px;border-radius:var(--r);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
-.bubble.user{background:var(--pri-t);border:1px solid var(--pri)}
-.bubble.assistant{background:var(--fill);border:1px solid var(--border)}
+.log{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:18px}
+.hint{margin:auto 0;color:var(--muted)}
+.hint b{display:block;color:var(--text);margin-bottom:4px;font-size:20px;line-height:1.3}
+.starters{display:flex;flex-direction:column;gap:6px;margin-top:14px}.starters button{text-align:left;padding:10px 12px;color:var(--text)}
+.row{display:flex;flex-direction:column;gap:6px}
+.row.user{align-self:flex-end;align-items:flex-end;max-width:85%}.row.assistant{align-items:stretch}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.user{background:var(--pri-t);padding:9px 14px;border-radius:18px 18px 4px 18px}
+.bubble.assistant{line-height:1.6}
+.bubble.plan{border:1px solid var(--pri);border-radius:var(--r);padding:12px 14px;background:var(--fill)}
+.bubble.plan::before{content:"Card plan";display:block;font-weight:700;color:var(--pri);margin-bottom:6px}
 .bubble code{font-family:var(--lumiverse-font-mono,monospace);font-size:12.5px;background:var(--fill);padding:1px 5px;border-radius:5px}
 .bubble em{color:var(--lumiverse-prose-italic,var(--muted))}
 .dots::after{content:"...";animation:b 1s steps(4) infinite}
 @keyframes b{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-details.think{font-size:12.5px;color:var(--muted);max-width:100%}
+details.think{font-size:12.5px;color:var(--muted)}
 details.think summary{cursor:pointer;user-select:none;color:var(--dim)}
-details.think .tt{margin-top:4px;padding:7px 10px;border-left:2px solid var(--border);white-space:pre-wrap;max-height:240px;overflow:auto}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{border-radius:999px;font-size:12.5px;padding:4px 11px;background:var(--pri-t);border-color:var(--pri);text-align:left}
-.acts{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.acts button{font-size:12px;padding:1px 8px;background:transparent;color:var(--dim);border-color:transparent}
-.acts button:hover:not(:disabled){color:var(--text);border-color:var(--border)}
-.acts .sw{font-size:12px;color:var(--dim);min-width:34px;text-align:center}
-.err{margin:0 12px 8px;padding:9px 12px;border-radius:calc(var(--r) - 2px);background:color-mix(in srgb,var(--danger) 18%,transparent);border:1px solid var(--danger);font-size:13px;user-select:text;white-space:pre-wrap;word-break:break-word}
-.dock{padding:8px 12px 12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
-.cta{display:flex;gap:8px}.cta button{flex:1}.cta select{flex:0 0 38%}
-.composer{display:flex;gap:8px;align-items:flex-end}
-.composer textarea{resize:none;min-height:42px;max-height:150px}
-.composer button{min-height:42px;min-width:64px}
-.composer button.attach{min-width:42px;width:42px;padding:0;font-size:20px;line-height:1}
+details.think .tt{margin-top:4px;padding:7px 10px;border-left:2px solid var(--line);white-space:pre-wrap;max-height:240px;overflow:auto}
+.chips{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.chips button{display:flex;gap:10px;align-items:center;text-align:left;font-size:13.5px;padding:8px 12px}
+.chips button:not(.go)::before{content:"";width:18px;height:18px;flex:none;border:1.5px solid var(--dim);border-radius:5px;display:grid;place-items:center;font-size:12px;line-height:1}
+.chips button.on{border-color:var(--pri);background:var(--pri-t)}
+.chips button.on::before{content:"\\2713";background:var(--pri);border-color:var(--pri);color:var(--pri-c)}
+.chips button.go{justify-content:center;background:var(--pri);border-color:var(--pri);color:var(--pri-c);font-weight:600}
+.acts{display:flex;gap:2px;align-items:center;flex-wrap:wrap}
+.row.user .acts{justify-content:flex-end}
+.acts button{font-size:12px;min-height:28px;padding:0 8px;background:transparent;color:var(--dim);border-color:transparent}
+.acts .sw{font-size:12px;color:var(--dim);min-width:30px;text-align:center}
+.err{margin:0 12px 8px;padding:9px 12px;border-radius:var(--r2);background:color-mix(in srgb,var(--danger) 18%,transparent);border:1px solid var(--danger);font-size:13px;user-select:text;white-space:pre-wrap;word-break:break-word}
+.dock{padding:8px 12px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.progress{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dim)}
+.bar{display:flex;gap:3px}.bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}.bar i.done{background:var(--pri)}
+.todo{display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap}
+.todo button{flex:none;min-height:26px;font-size:12px;padding:0 10px;border-radius:999px;background:transparent;color:var(--muted)}
+.cta{display:flex;gap:8px}.cta button{flex:1}.cta select{flex:0 0 40%;font-size:13px}
+.composer{display:flex;gap:4px;align-items:flex-end;padding:4px;border:1px solid var(--line);border-radius:24px;background:var(--fill)}
+.composer:focus-within{border-color:var(--pri)}
+.composer textarea{resize:none;min-height:38px;max-height:150px;border:0;background:transparent}
+.composer button{min-height:38px;min-width:64px;border-radius:999px}
+.composer button.attach{min-width:38px;width:38px;flex:none;padding:0;font-size:22px;line-height:1;border-color:transparent;background:transparent}
 .tray{display:flex;gap:8px;flex-wrap:wrap}
-.tray .it{position:relative;display:flex;align-items:center;gap:6px;padding:4px 26px 4px 4px;border:1px solid var(--border);border-radius:calc(var(--r) - 2px);background:var(--fill);max-width:100%}
+.tray .it{position:relative;display:flex;align-items:center;gap:6px;padding:4px 30px 4px 4px;border:1px solid var(--line);border-radius:var(--r2);background:var(--fill);max-width:100%}
 .tray .it img{width:44px;height:44px;object-fit:cover;border-radius:6px;display:block}
 .tray .it .nm{font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
 .tray .it .st{font-size:11px;color:var(--dim)}
-.tray .it button{position:absolute;top:2px;right:2px;width:20px;height:20px;min-width:0;padding:0;font-size:12px;line-height:1;border-radius:50%;background:var(--bg)}
-.atts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start}
-.row.assistant .atts{justify-content:flex-start}
-.atts img.thumb{max-width:150px;max-height:150px;border-radius:10px;border:1px solid var(--border);object-fit:cover;display:block}
-.atts .fchip{padding:4px 10px;border:1px solid var(--border);border-radius:999px;background:var(--fill);font-size:12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pane{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
-.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border)}.foot button{flex:1}
-.fw{display:flex;flex-direction:column;gap:4px}
-.fh{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
-.fh .fl{flex:1;min-width:0}.fh .tk{color:var(--dim);font-size:11.5px;white-space:nowrap}
+.tray .it button{position:absolute;top:2px;right:2px;width:24px;height:24px;min-height:0;padding:0;font-size:12px;border-radius:50%;background:var(--bg)}
+.atts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.row.assistant .atts{justify-content:flex-start}
+.atts img.thumb{max-width:150px;max-height:150px;border-radius:10px;border:1px solid var(--line);object-fit:cover;display:block}
+.atts .fchip{padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--fill);font-size:12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:12px}
+.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.foot button{flex:1}.foot button.primary{flex:1.6}
+.hero{display:flex;gap:12px;align-items:center}.hero .av{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--pri);color:var(--pri-c);font-size:22px;font-weight:700}
+.hero b{display:block;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.tabs{display:flex;overflow-x:auto;flex:none;padding:0 6px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1 0 auto;font-size:13px;padding:8px 10px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted)}
+.tabs button.on{border-bottom-color:var(--pri);color:var(--text);font-weight:600}
+.sec{display:flex;flex-direction:column;gap:16px}
+.fw{display:flex;flex-direction:column;gap:5px}
+.fh{display:flex;align-items:center;gap:4px;font-size:13px}
+.fh .fl{flex:1;min-width:0;font-weight:600}.fh .tk{color:var(--dim);font-size:11.5px;white-space:nowrap}
 .rw{display:flex;gap:6px;align-items:center}.rw input{flex:1}
-label.f{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12px}
-details.sec{border:1px solid var(--border);border-radius:var(--r);background:var(--fill)}
-details.sec>summary{cursor:pointer;padding:9px 12px;font-weight:600;user-select:none}
-details.sec>.body{padding:2px 12px 12px;display:flex;flex-direction:column;gap:10px}
-h2{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
+label.f{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:12.5px}
+h2{margin:10px 0 0;font-size:15px}h2:first-child{margin-top:0}
 .list{display:flex;flex-direction:column;gap:6px}
 .item{display:flex;gap:6px;align-items:stretch}
 .item .main{flex:1;text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .item .main small{color:var(--dim)}
 .item .main.cur{border-color:var(--pri);background:var(--pri-t)}
 .item .main span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.note{color:var(--dim);font-size:12.5px}
+.note,.total{color:var(--dim);font-size:12.5px}
 input[type=checkbox]{width:auto;margin-top:3px;flex:none}
-.chk{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:calc(var(--r) - 2px);background:var(--fill);cursor:pointer}
-.chk .ct{display:flex;flex-direction:column;gap:2px;min-width:0}.chk .ct b{font-weight:600}.chk .ct small{color:var(--dim);overflow-wrap:anywhere}
-.total{font-size:12.5px;color:var(--muted);padding:2px 2px}
-.preset{border:1px solid var(--border);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px}
-.toast{position:absolute;left:12px;right:12px;bottom:76px;padding:9px 12px;border-radius:calc(var(--r) - 2px);background:var(--elev);border:1px solid var(--pri);box-shadow:0 6px 24px #0006;font-size:13px;z-index:5}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--fill);cursor:pointer}
+.chk .ct{display:flex;flex-direction:column;gap:2px;min-width:0}.chk .ct small{color:var(--dim);overflow-wrap:anywhere}
+.preset{border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:8px}
+.voices{display:flex;flex-direction:column;gap:6px}.voices button{text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.voices button span{color:var(--muted);font-size:13px}
+.report{display:flex;flex-direction:column;gap:8px}.issue{border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px;display:flex;gap:10px;align-items:center}.issue div{flex:1;min-width:0;font-size:13px}.issue b{display:block}
+.toast{position:absolute;left:12px;right:12px;bottom:76px;padding:9px 12px;border-radius:var(--r2);background:var(--elev);border:1px solid var(--pri);box-shadow:0 6px 24px #0006;font-size:13px;z-index:5}
 .toast.bad{border-color:var(--danger)}
+@media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:"..."}}
 `;
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -193,14 +209,15 @@ async function zipEntry(buf, wanted) {
 }
 const unwrapCard = (j) => (j && typeof j === "object" && j.data && typeof j.data === "object" ? j.data : j);
 
+const PARTS = ["Identity", "Looks", "Personality", "Speech", "Backstory", "Scenario", "Opening"];
+const hideSug = (t) => (t || "").replace(/\n?[ \t]*\b(Done|Suggestions):[^\n]*/gi, "").trimEnd();
 function splitSug(text) {
   text = text || "";
-  const m = /\n?[ \t]*Suggestions:[ \t]*([^\n]+)[ \t]*$/i.exec(text);
-  if (!m) return { body: text, chips: [] };
-  const chips = m[1].split("|").map((x) => x.trim().replace(/^[-*\d.\s]+/, "")).filter(Boolean).slice(0, 4);
-  return { body: text.slice(0, m.index).trimEnd(), chips };
+  const m = /^[ \t]*Suggestions:[ \t]*([^\n]+)/im.exec(text);
+  const chips = m ? m[1].split("|").map((x) => x.trim().replace(/^[-*\d.\s]+/, "")).filter(Boolean).slice(0, 5) : [];
+  const done = /^[ \t]*Done:[ \t]*([^\n]+)/im.exec(text);
+  return { body: hideSug(text), chips, done: done ? done[1].toLowerCase() : null };
 }
-const hideSug = (t) => { const i = (t || "").search(/\n?[ \t]*Suggestions:/i); return i >= 0 ? t.slice(0, i).trimEnd() : t || ""; };
 
 // ---- attachments: downscale photos, read text files ----
 const TEXT_EXT = /\.(txt|md|markdown|json|csv|tsv|html?|xml|ya?ml|log|ini|toml|js|py|srt|vtt)$/i;
@@ -266,7 +283,7 @@ export function setup(ctx) {
   root.innerHTML = `<style>${CSS}</style>
   <div class="app" id="app">
     <header>
-      <div class="top"><div class="title"><b>Card Forge</b><span class="chip" id="chip" hidden></span></div>
+      <div class="top"><span class="mark" aria-hidden="true">${ICON}</span><div class="title"><b>Card Forge</b><span class="chip" id="chip" hidden></span></div>
         <button class="ghost" id="menu" aria-expanded="false">Menu</button><button class="ghost" id="close" ${docked ? "hidden" : ""}>Close</button></div>
       <div class="nav" id="nav" hidden><button class="ghost" id="drafts">Drafts</button><button class="ghost" id="pick">Characters</button><button class="ghost" id="imp">Import</button>
         <button class="ghost" id="hist" hidden>History</button><button class="ghost" id="gear">Settings</button><button class="ghost" id="new">New</button></div>
@@ -275,7 +292,8 @@ export function setup(ctx) {
       <div class="log" id="log"></div>
       <div class="err" id="err" hidden></div>
       <div class="dock">
-        <div class="cta"><select id="preset" hidden></select><button id="finalize">Finalize card</button><button id="opencard" hidden>Open card</button></div>
+        <div class="progress" id="progress" hidden></div>
+        <div class="cta"><select id="preset" hidden></select><button class="primary" id="finalize">Plan card</button><button id="opencard" hidden>Open card</button></div>
         <div class="tray" id="tray" hidden></div>
         <div class="composer"><button class="attach" id="attach" title="Attach photos or files" aria-label="Attach photos or files">+</button><textarea id="input" rows="1" placeholder="Describe your idea..."></textarea><button class="primary" id="send">Send</button></div>
         <input type="file" id="filein" multiple hidden>
@@ -294,11 +312,11 @@ export function setup(ctx) {
       <div class="foot"><button id="histback">Back</button></div></main>
     <main id="setview" hidden><div class="pane" id="setfields"></div>
       <div class="foot"><button id="setback">Cancel</button><button id="setreset">Reset prompts</button><button class="primary" id="setsave">Save</button></div></main>
-    <main id="cardview" hidden><div class="pane" id="fields"></div>
+    <main id="cardview" hidden><div class="tabs" id="tabs"></div><div class="pane" id="fields"></div>
       <div class="foot"><button id="back">Chat</button><button id="testbtn">Test</button><button id="dl">Download</button><button class="primary" id="save">Save</button></div></main>
     <main id="testview" hidden><div class="log" id="tlog"></div>
       <div class="dock"><div class="composer"><textarea id="tin" rows="1" placeholder="Say something to the character..."></textarea><button class="primary" id="tsend">Send</button></div></div>
-      <div class="foot"><button id="tback">Back to card</button><button id="trestart">Restart test</button></div></main>
+      <div class="foot"><button id="tback">Back to card</button><button id="trestart">Restart</button><button id="stress">Stress test</button></div></main>
   </div>`;
 
   let fab = null;
@@ -313,9 +331,11 @@ export function setup(ctx) {
   const $ = (id) => root.getElementById(id);
 
   let pending = [], messages = [], busy = false, busyKind = "", live = { text: "", reasoning: "" }, card = null, editing = null,
-      screen = "chat", cfg = null, errorText = "", characters = null, drafts = [], currentDraft = "", presets = [], activePreset = "",
+      screen = "chat", cfg = null, errorRaw = "", errorText = "", characters = null, drafts = [], currentDraft = "", presets = [], activePreset = "",
       backups = null, presetBlocks = null, presetTimer = 0, testMsgs = [], testBusy = false, testLive = { text: "", reasoning: "" }, tokenTimer = 0;
   const thinkOpen = {}, prevVals = {}, fieldBusy = {};
+  const picked = new Set();
+  let pickedFor = "", voices = null, stage = "", report = null, checking = false, stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
   const mkBtn = (label, fn, cls) => { const b = el("button", cls || "", label); b.onclick = fn; return b; };
   const send = (m) => ctx.sendToBackend(m);
@@ -328,10 +348,44 @@ export function setup(ctx) {
     toast.t = setTimeout(() => t.remove(), 7000);
   }
 
+  // Two taps for anything that destroys work.
+  function armBtn(label, fn, cls, warn) {
+    let timer = 0;
+    const b = mkBtn(label, () => {
+      if (timer) { clearTimeout(timer); timer = 0; fn(); return; }
+      b.textContent = warn || `Tap again to ${label.toLowerCase()}`;
+      timer = setTimeout(() => { timer = 0; b.textContent = label; }, 3000);
+    }, cls);
+    return b;
+  }
+  function flushCard() {
+    clearTimeout(syncTimer);
+    if (!cardDirty) return;
+    cardDirty = false;
+    const edited = readCard();
+    if (cardDraft === currentDraft) card = edited;
+    send({ type: "update_card", card: edited, draft: cardDraft });
+  }
+  function markDirty() {
+    cardDirty = true;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(flushCard, 500);
+  }
+  const nearEnd = (log) => log.scrollHeight - log.scrollTop - log.clientHeight < 90;
+
   function show(name) {
+    if (screen === "card" && name !== "card") flushCard();
     screen = name;
     for (const s of SCREENS) $(s === "chat" ? "chat" : s + "view").hidden = s !== name;
   }
+
+  const writingLabel = () => (stage || "Writing the card") + (live.text ? ` (${live.text.length} characters)` : "");
+  const voicesShown = () => !busy && voices?.draft === currentDraft && !!messages[messages.length - 1]?.brief;
+  function write(voice) {
+    errorText = errorRaw = ""; voices = null;
+    send({ type: "finalize", presetId: $("preset").value, voice });
+  }
+  function prefill(text) { const i = $("input"); i.value = text; grow(i, 150); i.focus(); }
 
   // ---------- chat ----------
   function thinkBlock(key, text, open) {
@@ -349,13 +403,18 @@ export function setup(ctx) {
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
     const prev = log.scrollTop;
     log.textContent = "";
-    const typing = busy && (busyKind === "reply" || busyKind === "finalize");
+    const typing = busy && ["reply", "finalize", "voices"].includes(busyKind);
     if (!messages.length && !typing) {
       const h = el("div", "hint");
       h.appendChild(el("b", "", editing ? (editing.imported ? `Imported "${editing.name}"` : `Revising "${editing.name}"`) : "Describe your character"));
       h.appendChild(document.createTextNode(editing
         ? "Tell me what to change, or ask for ideas to improve it. When you're done, generate the updated card."
-        : "Even one sentence is enough. I'll ask questions until it's ready, then you can finalize the card."));
+        : "Even one sentence is enough. I'll ask questions until it's ready, then you can plan the card."));
+      const starters = el("div", "starters");
+      for (const t of editing ? ["Suggest what to improve", "Make the first message stronger", "Give the personality more depth"]
+        : ["A rival who secretly respects me", "A grumpy innkeeper with a hidden past", "Surprise me with three concepts"])
+        starters.appendChild(mkBtn(t, () => prefill(t)));
+      h.appendChild(starters);
       log.appendChild(h);
     }
     messages.forEach((m, i) => {
@@ -370,14 +429,15 @@ export function setup(ctx) {
         }
         row.appendChild(at);
       }
-      const b = el("div", "bubble " + m.role);
+      const b = el("div", "bubble " + m.role + (m.brief ? " plan" : ""));
       const sp = m.role === "assistant" ? splitSug(m.content) : { body: m.content, chips: [] };
       b.innerHTML = md(sp.body);
       if (sp.body || !(m.attachments || []).length) row.appendChild(b);
       if (!busy) {
         const acts = el("div", "acts");
         if (m.role === "user") {
-          acts.appendChild(mkBtn("Edit", () => { $("input").value = m.content; send({ type: "truncate", index: i }); $("input").focus(); }));
+          const edit = () => { $("input").value = m.content; send({ type: "truncate", index: i }); $("input").focus(); };
+          acts.appendChild(last ? mkBtn("Edit", edit) : armBtn("Edit", edit, "", "Tap again (removes later messages)"));
           if (last) acts.appendChild(mkBtn("Retry", () => send({ type: "retry" })));
         } else {
           acts.appendChild(mkBtn("Copy", () => copyText(sp.body)));
@@ -390,43 +450,79 @@ export function setup(ctx) {
             acts.appendChild(mkBtn("New version", () => send({ type: "retry" })));
           }
         }
-        acts.appendChild(mkBtn(last && m.role === "assistant" && m.swipes > 1 ? "Delete version" : "Delete", () => send({ type: "delete_message", index: i })));
+        acts.appendChild(armBtn(last && m.role === "assistant" && m.swipes > 1 ? "Delete version" : "Delete", () => send({ type: "delete_message", index: i })));
         row.appendChild(acts);
         if (last && m.role === "assistant" && sp.chips.length) {
+          const key = `${currentDraft}:${i}:${m.content}`;
+          if (key !== pickedFor) { picked.clear(); pickedFor = key; }
           const chips = el("div", "chips");
-          for (const c of sp.chips) chips.appendChild(mkBtn(c, () => send({ type: "send", content: c })));
+          const go = mkBtn("", sendInput, "go");
+          const label = () => { go.hidden = !picked.size; go.textContent = `Send ${picked.size} selected`; };
+          for (const c of sp.chips) {
+            const chip = mkBtn("", () => { picked.has(c) ? picked.delete(c) : picked.add(c); paint(); label(); });
+            const paint = () => { chip.textContent = c; chip.classList.toggle("on", picked.has(c)); chip.setAttribute("aria-pressed", String(picked.has(c))); };
+            paint(); chips.appendChild(chip);
+          }
+          label(); chips.appendChild(go);
           row.appendChild(chips);
         }
+        if (last && m.brief) row.appendChild(el("div", "note", "Check the plan. Type any corrections, or tap Write the card."));
       }
       log.appendChild(row);
     });
     if (typing) {
       const row = el("div", "row assistant");
-      if ((busyKind === "reply" || busyKind === "finalize") && live.reasoning) row.appendChild(thinkBlock("live", live.reasoning, !live.text));
+      if ((busyKind === "reply" || busyKind === "finalize") && live.reasoning) { const t = thinkBlock("live", live.reasoning, !live.text); t.lastChild.id = "livethink"; row.appendChild(t); }
       const b = el("div", "bubble assistant");
       if (busyKind === "finalize") {
-        b.textContent = live.text ? `Writing the card (${live.text.length} characters so far)` : (live.reasoning ? "Thinking" : "Writing the card");
+        b.textContent = writingLabel();
         b.classList.add("dots");
-      } else if (live.text) b.innerHTML = md(hideSug(live.text));
+      } else if (busyKind === "voices") { b.textContent = "Writing voice samples"; b.classList.add("dots"); }
+      else if (live.text) b.innerHTML = md(hideSug(live.text));
       else { b.textContent = live.reasoning ? "Thinking" : "Writing"; b.classList.add("dots"); }
+      b.id = "livebubble";
       row.appendChild(b);
       log.appendChild(row);
+    }
+    if (voicesShown() && voices.list.length) {
+      const box = el("div", "voices");
+      box.appendChild(el("div", "note", "Pick how your character talks"));
+      for (const v of voices.list) {
+        const o = mkBtn("", () => write(`${v.label}: ${v.line}`));
+        o.append(el("b", "", v.label), el("span", "", v.line));
+        box.appendChild(o);
+      }
+      log.appendChild(box);
     }
     log.scrollTop = near ? log.scrollHeight : prev;
 
     const err = $("err");
     err.hidden = !errorText || busy;
     err.textContent = errorText;
+    if (errorRaw) err.appendChild(mkBtn("Copy what the model wrote", () => copyText(errorRaw), "mini"));
 
     const sb = $("send");
     if (busy) { sb.textContent = "Stop"; sb.className = "stop"; sb.disabled = false; }
     else { sb.textContent = "Send"; sb.className = "primary"; sb.disabled = false; }
-    $("finalize").textContent = editing ? "Generate updated card" : "Finalize card";
+    $("finalize").textContent = messages[messages.length - 1]?.brief ? (voicesShown() && voices.list.length ? "Skip voice and write" : "Write the card") : editing || card ? "Plan changes" : "Plan card";
+    const done = [...messages].reverse().map((m) => m.role === "assistant" ? splitSug(m.content).done : null).find((x) => x !== null);
+    const pr = $("progress");
+    pr.hidden = done === undefined;
+    pr.textContent = "";
+    if (done !== undefined) {
+      const open = PARTS.filter((p) => !done.includes(p.toLowerCase()));
+      const bar = el("div", "bar");
+      for (const p of PARTS) bar.appendChild(el("i", open.includes(p) ? "" : "done"));
+      const todo = el("div", "todo");
+      todo.appendChild(el("span", "", open.length ? `${PARTS.length - open.length} of ${PARTS.length} decided. Still open:` : "Everything is decided. Ready to plan."));
+      for (const p of open) todo.appendChild(mkBtn(p, () => prefill(`Let's work on the ${p.toLowerCase()}.`)));
+      pr.append(bar, todo);
+    }
     $("finalize").disabled = busy || messages.length === 0;
     $("opencard").hidden = !card || busy;
     $("chip").hidden = !editing;
     $("chip").textContent = editing ? `${editing.imported ? "Imported" : "Editing"}: ${editing.name}` : "";
-    $("hist").hidden = !(editing && editing.id);
+    $("hist").hidden = !(editing?.id || savedId);
     $("impgo").textContent = busy && busyKind === "import" ? "Stop" : "Convert text to card";
     $("impgo").disabled = busy && busyKind !== "import";
 
@@ -436,6 +532,26 @@ export function setup(ctx) {
     ps.appendChild(Object.assign(el("option", "", "Style: none"), { value: "" }));
     for (const p of presets) ps.appendChild(Object.assign(el("option", "", p.name), { value: p.id }));
     ps.value = presets.some((p) => p.id === activePreset) ? activePreset : "";
+  }
+
+  // While text streams in, update only the growing bubble instead of redrawing the chat.
+  function updateLive() {
+    const b = $("livebubble"), t = $("livethink");
+    if (!b || (live.reasoning && !t)) { renderChat(); return; }
+    const log = $("log"), near = nearEnd(log);
+    if (t) t.textContent = live.reasoning;
+    if (busyKind === "finalize") b.textContent = writingLabel();
+    else if (live.text) { b.classList.remove("dots"); b.innerHTML = md(hideSug(live.text)); }
+    else b.textContent = live.reasoning ? "Thinking" : "Writing";
+    if (near) log.scrollTop = log.scrollHeight;
+  }
+  function updateTestLive() {
+    const b = $("tlivebubble"), t = $("tlivethink");
+    if (!b || (testLive.reasoning && !t)) { renderTest(); return; }
+    const log = $("tlog"), near = nearEnd(log);
+    if (t) t.textContent = testLive.reasoning;
+    if (testLive.text) { b.classList.remove("dots"); b.innerHTML = md(testLive.text); }
+    if (near) log.scrollTop = log.scrollHeight;
   }
 
   // ---------- card editor ----------
@@ -463,15 +579,21 @@ export function setup(ctx) {
   function renderCard() {
     const box = $("fields");
     box.textContent = "";
+    clearTimeout(syncTimer); cardDirty = false; cardDraft = currentDraft;
+    const hero = el("div", "hero"), info = el("div");
+    const av = el("span", "av"), nm = el("b");
+    const setName = (v) => { nm.textContent = v || "Unnamed character"; av.textContent = (v || "?").trim().charAt(0).toUpperCase() || "?"; };
+    setName(card?.name);
     const tot = el("div", "total", "Counting tokens...");
     tot.id = "total";
-    box.appendChild(tot);
+    info.append(nm, tot); hero.append(av, info);
+    box.appendChild(hero);
+    const rep_ = el("div", "report"); rep_.id = "report";
+    box.appendChild(rep_);
     for (const [title, fields] of SECTIONS) {
       if (title === "Lorebook" && editing?.id) continue;
-      const sec = el("details", "sec");
-      sec.open = title !== "Advanced";
-      sec.appendChild(el("summary", "", title));
-      const body = el("div", "body");
+      const body = el("div", "sec");
+      body.dataset.tab = title;
       for (const [key, label, rows] of fields) {
         const w = el("div", "fw");
         const head = el("div", "fh");
@@ -481,15 +603,16 @@ export function setup(ctx) {
         const input = rows === 1 ? document.createElement("input") : document.createElement("textarea");
         if (rows > 1) { input.rows = rows; }
         input.dataset.key = key;
+        if (key === "name") input.addEventListener("input", () => setName(input.value));
         const v = card?.[key];
         input.value = key === "alternate_greetings" ? (v || []).join("\n---\n") : key === "lorebook" ? loreToText(v) : key === "tags" ? (v || []).join(", ") : v || "";
-        input.addEventListener("input", () => { if (rows > 1) autosize(input); scheduleTokens(); });
+        input.addEventListener("input", () => { if (rows > 1) autosize(input); markDirty(); scheduleTokens(); });
         let rwEl = null;
         if (key !== "name") {
           const rw = el("div", "rw"); rw.hidden = true;
           const ri = document.createElement("input"); ri.placeholder = "How should this change?";
           const rb = mkBtn("Rewrite", () => { rw.hidden = !rw.hidden; if (!rw.hidden) ri.focus(); }, "mini");
-          const ub = mkBtn("Undo", () => { if (!(key in prevVals)) return; input.value = prevVals[key]; delete prevVals[key]; ub.hidden = true; if (rows > 1) autosize(input); scheduleTokens(); }, "mini");
+          const ub = mkBtn("Undo", () => { if (!(key in prevVals)) return; input.value = prevVals[key]; delete prevVals[key]; ub.hidden = true; if (rows > 1) autosize(input); markDirty(); scheduleTokens(); }, "mini");
           ub.hidden = !(key in prevVals); ub.dataset.undo = key;
           head.append(ub, rb);
           const go = mkBtn("Go", () => {
@@ -507,13 +630,55 @@ export function setup(ctx) {
         if (rwEl) w.appendChild(rwEl);
         body.appendChild(w);
       }
-      sec.appendChild(body);
-      box.appendChild(sec);
+      box.appendChild(body);
     }
     if (editing?.id) box.appendChild(el("div", "note", "Lorebook changes aren't applied when revising an existing character. Edit its lorebook in Lumiverse."));
-    $("save").textContent = editing?.id ? "Update" : "Save";
-    requestAnimationFrame(() => box.querySelectorAll("textarea[data-key]").forEach(autosize));
+    $("save").textContent = editing?.id || savedId ? "Update" : "Save";
+    const tabs = $("tabs");
+    tabs.textContent = "";
+    const names = SECTIONS.map((x) => x[0]).filter((t) => !(t === "Lorebook" && editing?.id));
+    if (!names.includes(activeTab)) activeTab = names[0];
+    const select = (name) => {
+      activeTab = name;
+      for (const b of tabs.children) b.classList.toggle("on", b.dataset.tab === name);
+      for (const sec of box.querySelectorAll(".sec")) sec.hidden = sec.dataset.tab !== name;
+      requestAnimationFrame(() => box.querySelectorAll("textarea[data-key]").forEach(autosize));
+    };
+    for (const n of names) { const b = mkBtn(n === "Scenario and messages" ? "Scenes" : n, () => select(n)); b.dataset.tab = n; tabs.appendChild(b); }
+    select(activeTab);
+    renderReport();
     scheduleTokens();
+  }
+
+  const fieldName = (k) => SECTIONS.flatMap((x) => x[1]).find((f) => f[0] === k)?.[1].replace(/ \(.*/, "") || k;
+  function renderReport() {
+    const box = $("report");
+    if (!box) return;
+    box.textContent = "";
+    const check = mkBtn(checking ? "Checking the card..." : "Check card quality", () => {
+      checking = true; renderReport();
+      send({ type: "checkup", card: readCard(), draft: cardDraft });
+    });
+    check.disabled = checking;
+    box.appendChild(check);
+    if (!report || report.draft !== cardDraft) return;
+    if (report.error) box.appendChild(el("div", "note", report.error));
+    else if (!report.issues.length && report.full) box.appendChild(el("div", "note", "No problems found."));
+    for (const issue of report.issues) {
+      if (!root.querySelector(`[data-key="${issue.field}"]`)) continue;
+      const row = el("div", "issue"), text = el("div");
+      text.append(el("b", "", fieldName(issue.field)), el("span", "", issue.problem));
+      row.append(text, mkBtn("Fix", () => {
+        if (fieldBusy[issue.field]) return;
+        fieldBusy[issue.field] = true;
+        send({ type: "rewrite_field", key: issue.field, instruction: issue.fix, values: readStrings() });
+        report.issues = report.issues.filter((x) => x !== issue);
+        const tab = SECTIONS.find((x) => x[1].some((f) => f[0] === issue.field))[0];
+        [...$("tabs").children].find((b) => b.dataset.tab === tab)?.click();
+        renderReport();
+      }));
+      box.appendChild(row);
+    }
   }
 
   function downloadV2(c) {
@@ -558,7 +723,7 @@ export function setup(ctx) {
       main.appendChild(el("span", "", d.title || "New card"));
       main.appendChild(el("small", "", (d.id === currentDraft ? "Open now · " : "") + fmtDate(d.updated)));
       main.onclick = () => { if (d.id !== currentDraft) send({ type: "switch_draft", id: d.id }); show("chat"); };
-      const del = mkBtn("Delete", () => { send({ type: "delete_draft", id: d.id }); }, "ghost");
+      const del = armBtn("Delete", () => { send({ type: "delete_draft", id: d.id }); }, "ghost");
       row.append(main, del);
       list.appendChild(row);
     }
@@ -573,7 +738,7 @@ export function setup(ctx) {
       const row = el("div", "item");
       const main = el("div", "main"); main.style.border = "1px solid var(--border)"; main.style.borderRadius = "10px";
       main.appendChild(el("span", "", b.name || "(unnamed)")); main.appendChild(el("small", "", fmtDate(b.ts)));
-      row.append(main, mkBtn("Restore", () => send({ type: "restore_backup", charId: editing.id, ts: b.ts }), "primary"));
+      row.append(main, mkBtn("Restore", () => send({ type: "restore_backup", charId: editing?.id || savedId, ts: b.ts }), "primary"));
       list.appendChild(row);
     }
   }
@@ -583,6 +748,19 @@ export function setup(ctx) {
     const log = $("tlog");
     const near = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
     log.textContent = "";
+    $("stress").disabled = testBusy;
+    if (stressRows) {
+      for (const r of stressRows) {
+        log.appendChild(el("div", "note", r.label));
+        for (const [role, text] of [["user", r.line], ["assistant", r.content]]) {
+          const row = el("div", "row " + role), b = el("div", "bubble " + role);
+          b.innerHTML = md(text); row.appendChild(b); log.appendChild(row);
+        }
+      }
+      if (testBusy) log.appendChild(el("div", "note dots", "Testing"));
+      $("tsend").textContent = testBusy ? "Stop" : "Send"; $("tsend").className = testBusy ? "stop" : "primary";
+      return;
+    }
     if (!testMsgs.length && !testBusy) log.appendChild(Object.assign(el("div", "hint"), { textContent: "Say something to see how the character responds." }));
     testMsgs.forEach((m, i) => {
       const row = el("div", "row " + m.role);
@@ -597,10 +775,10 @@ export function setup(ctx) {
     });
     if (testBusy) {
       const row = el("div", "row assistant");
-      if (testLive.reasoning) row.appendChild(thinkBlock("tlive", testLive.reasoning, !testLive.text));
+      if (testLive.reasoning) { const t = thinkBlock("tlive", testLive.reasoning, !testLive.text); t.lastChild.id = "tlivethink"; row.appendChild(t); }
       const b = el("div", "bubble assistant");
       if (testLive.text) b.innerHTML = md(testLive.text); else { b.textContent = testLive.reasoning ? "Thinking" : "Writing"; b.classList.add("dots"); }
-      row.appendChild(b); log.appendChild(row);
+      b.id = "tlivebubble"; row.appendChild(b); log.appendChild(row);
     }
     log.scrollTop = near ? log.scrollHeight : log.scrollTop;
     const s = $("tsend");
@@ -615,12 +793,13 @@ export function setup(ctx) {
     testCard = readCard();
     const sub = (t) => (t || "").replaceAll("{{char}}", testCard.name || "Character").replaceAll("{{user}}", "User");
     testMsgs = testCard.first_mes ? [{ role: "assistant", content: sub(testCard.first_mes), reasoning: "" }] : [];
-    testBusy = false; renderTest(); show("test");
+    testBusy = false; stressRows = null; renderTest(); show("test");
   }
   function testSend() {
     if (testBusy) { send({ type: "stop" }); return; }
     const t = $("tin").value.trim();
     if (!t) return;
+    if (stressRows) testStart();
     $("tin").value = ""; $("tin").style.height = "";
     testMsgs.push({ role: "user", content: t, reasoning: "" });
     testRun();
@@ -788,10 +967,10 @@ export function setup(ctx) {
   function sendInput() {
     if (busy) { send({ type: "stop" }); return; }
     if (pending.some((p) => p.status === "uploading")) { toast("Still uploading the attachments..."); return; }
-    const text = $("input").value.trim();
+    const text = [...picked, $("input").value.trim()].filter(Boolean).join("\n");
     const ready = pending.filter((p) => p.status === "ready");
     if (!text && !ready.length) return;
-    $("input").value = ""; $("input").style.height = "";
+    $("input").value = ""; $("input").style.height = ""; picked.clear();
     send({ type: "send", content: text, attachmentIds: ready.map((p) => p.id) });
     pending = []; renderTray();
   }
@@ -816,8 +995,14 @@ export function setup(ctx) {
   $("tback").onclick = () => show("card");
   $("trestart").onclick = () => { if (!testBusy) testStart(); };
   $("testbtn").onclick = testStart;
+  $("stress").onclick = () => { if (testBusy) return; stressRows = []; testBusy = true; renderTest(); send({ type: "stress", card: testCard }); };
   $("preset").onchange = () => { activePreset = $("preset").value; };
-  $("finalize").onclick = () => send({ type: "finalize", presetId: $("preset").value });
+  $("finalize").onclick = () => {
+    errorText = errorRaw = "";
+    if (!messages[messages.length - 1]?.brief) send({ type: "plan", presetId: $("preset").value });
+    else if (!card && !editing && !voicesShown()) send({ type: "voices" });
+    else write("");
+  };
   $("opencard").onclick = () => { renderCard(); show("card"); };
   $("new").onclick = () => { errorText = ""; show("chat"); send({ type: "new_draft" }); toast("Started a new draft. Your other drafts are under Drafts."); };
   $("drafts").onclick = () => { renderDrafts(); show("drafts"); send({ type: "list_drafts" }); };
@@ -830,7 +1015,7 @@ export function setup(ctx) {
   $("impback").onclick = () => show("chat");
   $("file").onchange = () => { const f = $("file").files[0]; if (f) importFile(f); };
   $("impgo").onclick = () => { if (busy && busyKind === "import") { send({ type: "stop" }); return; } const t = $("paste").value.trim(); if (!t) { toast("Paste some text first.", true); return; } send({ type: "import_text", text: t }); toast("Converting text into a card..."); };
-  $("hist").onclick = () => { if (!editing?.id) return; backups = null; renderHistory(); show("hist"); send({ type: "list_backups", charId: editing.id }); };
+  $("hist").onclick = () => { const id = editing?.id || savedId; if (!id) return; backups = null; renderHistory(); show("hist"); send({ type: "list_backups", charId: id }); };
   $("histback").onclick = () => show("chat");
   $("gear").onclick = () => { renderSettings(); show("set"); send({ type: "get_settings" }); };
   $("setback").onclick = () => show("chat");
@@ -844,10 +1029,10 @@ export function setup(ctx) {
     switch (msg?.type) {
       case "state":
         messages = msg.messages || []; card = msg.card || null; editing = msg.editing || null;
-        drafts = msg.drafts || drafts; currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
+        savedId = msg.savedId || null; drafts = msg.drafts || drafts; currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
         if (typeof msg.busy === "boolean") { busy = msg.busy; busyKind = msg.busyKind || ""; }
         renderChat(); if (screen === "drafts") renderDrafts(); break;
-      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { errorText = ""; live = { text: "", reasoning: "" }; } renderChat(); break;
+      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); break;
       case "preset_blocks": renderPresetBlocks(msg); break;
       case "preset_preview": {
         const info = $("s_pinfo");
@@ -864,13 +1049,18 @@ export function setup(ctx) {
         for (const a of msg.items || []) if (!pending.some((x) => x.id === a.id)) pending.push({ id: a.id, name: a.name, kind: a.kind, thumb: a.thumb, status: "ready" });
         renderTray(); break;
       case "notice": toast(msg.message); break;
-      case "stream": live = { text: msg.content || "", reasoning: msg.reasoning || "" }; renderChat(); break;
+      case "stream": live = { text: msg.content || "", reasoning: msg.reasoning || "" }; updateLive(); break;
       case "characters": characters = msg.list || []; if (screen === "pick") renderPicker(); break;
       case "backups": backups = msg.list || []; if (screen === "hist") renderHistory(); break;
       case "restored": toast(`Restored "${msg.name || "character"}" to the earlier version.`); break;
       case "settings": cfg = msg; if (screen === "set") renderSettings(); break;
       case "settings_saved": toast("Settings saved."); show("chat"); break;
-      case "card": card = msg.card; renderCard(); show("card"); renderChat(); break;
+      case "stage": stage = msg.label; live = { text: "", reasoning: "" }; renderChat(); break;
+      case "voices": voices = { draft: msg.draft, list: msg.list || [] }; renderChat(); break;
+      case "report": checking = false; report = { draft: msg.draft, issues: msg.issues || [], error: msg.error, full: true }; renderReport(); break;
+      case "stress_result": stressRows?.push(msg); renderTest(); break;
+      case "stress_done": testBusy = false; renderTest(); if (msg.error) toast(msg.error, true); break;
+      case "card": card = msg.card; checking = false; report = { draft: currentDraft, issues: msg.issues || [] }; renderCard(); show("card"); renderChat(); break;
       case "tokens": {
         let total = 0;
         for (const [k, n] of Object.entries(msg.counts || {})) {
@@ -879,7 +1069,7 @@ export function setup(ctx) {
           if (s) s.textContent = n ? `${msg.approximate ? "~" : ""}${n} tok` : "";
         }
         const t = root.getElementById("total");
-        if (t) t.textContent = `Total: ${msg.approximate ? "about " : ""}${total} tokens (counts include every field)`;
+        if (t) t.textContent = `${msg.approximate ? "About " : ""}${total} tokens across all fields`;
         break;
       }
       case "field_busy": {
@@ -895,14 +1085,15 @@ export function setup(ctx) {
           inp.value = msg.value;
           if (inp.tagName === "TEXTAREA") autosize(inp);
           const u = root.querySelector(`[data-undo="${msg.key}"]`); if (u) u.hidden = false;
+          markDirty(); if (screen !== "card") flushCard();
           scheduleTokens();
         }
         break;
       }
-      case "test_stream": testLive = { text: msg.content || "", reasoning: msg.reasoning || "" }; renderTest(); break;
+      case "test_stream": testLive = { text: msg.content || "", reasoning: msg.reasoning || "" }; updateTestLive(); break;
       case "test_done": testBusy = false; if (msg.content) testMsgs.push({ role: "assistant", content: msg.content, reasoning: msg.reasoning || "" }); renderTest(); break;
       case "test_error": testBusy = false; renderTest(); toast(msg.message, true); break;
-      case "error": errorText = msg.message; if (screen !== "chat") toast(msg.message, true); renderChat(); break;
+      case "error": errorText = msg.message; errorRaw = msg.raw || ""; if (screen !== "chat") toast(msg.message, true); renderChat(); break;
       case "saved":
         toast(`${msg.updated ? "Updated" : "Saved"} "${msg.name || "character"}"${msg.lorebook ? ` with ${msg.lorebook} lorebook entries` : ""}.${msg.note ? " " + msg.note : ""}`, !!msg.note && !!msg.noteBad || (!msg.updated && !!msg.note));
         break;
@@ -939,7 +1130,7 @@ export function setup(ctx) {
   send({ type: "ready" });
 
   return () => {
-    off(); try { offEd?.(); } catch {} try { edTab?.destroy(); } catch {} try { tab?.destroy(); } catch {}
+    flushCard(); off(); try { offEd?.(); } catch {} try { edTab?.destroy(); } catch {} try { tab?.destroy(); } catch {}
     host.remove(); fab?.remove();
   };
 }

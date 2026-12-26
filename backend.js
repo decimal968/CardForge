@@ -1,13 +1,10 @@
-// Card Forge backend (v0.5). Plain ESM, no build step. `spindle` is a host global.
+// Card Forge backend (v0.10). Plain ESM, no build step. `spindle` is a host global.
 
 const DEFAULT_INTERVIEW_PROMPT = `You are Card Forge, a collaborative designer of roleplay character cards.
 Talk naturally with the user about the character they want. After each message, respond with one to three focused questions or concrete suggestions about whatever is still undecided: identity, appearance, personality and flaws, speech style, backstory, relationship to {{user}}, setting and scenario, the opening message, content boundaries.
 Do not ask everything at once. Do not write the whole card unless asked; short draft snippets of single parts are fine when they help. Use {{char}} and {{user}} for names.
 The user may attach images (reference art, screenshots) or text files (notes, an existing bio). Treat them as source material: say briefly what you see or read, and fold the useful details into your questions.
-When the character feels complete, say so and suggest pressing "Finalize card".
-End every reply with one last line in exactly this format, with nothing after it:
-Suggestions: first option | second option | third option
-Give 2 or 3 short follow-ups (under 12 words each) written from the user's point of view, which the user could tap to send as their next message, for example: Give her a dry sense of humor.`;
+When the character feels complete, say so and suggest pressing "Finalize card".`;
 
 const CARD_SCHEMA = `Output ONLY one JSON object, no commentary and no code fences, with exactly these keys:
 name, description, personality, scenario, first_mes, mes_example, alternate_greetings (array of strings), system_prompt, post_history_instructions, creator_notes, tags (array of strings), lorebook (array of objects, each with comment, keys (array of strings) and content).`;
@@ -15,7 +12,7 @@ name, description, personality, scenario, first_mes, mes_example, alternate_gree
 const DEFAULT_FINALIZE_PROMPT = `Using the conversation below, write the final character card.
 ${CARD_SCHEMA}
 Writing guidelines:
-- Use {{char}} and {{user}} instead of names where natural. Use only what the conversation supports; leave unknown fields as empty strings or empty arrays rather than inventing details.
+- Use {{char}} and {{user}} instead of names where natural. Facts the user gave or accepted are fixed. Flesh them out with small, consistent details (habits, textures, turns of phrase) so the character feels alive, but never contradict them or invent major plot points, relationships or secrets.
 - description: detailed prose covering appearance, background and behavior.
 - personality: focus on contradictions, drives and defense mechanisms rather than a list of adjectives.
 - scenario: the situation and the relationship at the start.
@@ -38,8 +35,39 @@ const BUILTIN_PRESETS = [
 ];
 const findPreset = (cfg, id) => BUILTIN_PRESETS.find((p) => p.id === id) || (cfg.presets || []).find((p) => p.id === id);
 
-const editInterviewNote = (card) => `\n\nYou are revising an EXISTING character card, not creating a new one. The current card:\n${JSON.stringify(card, null, 2)}\nHelp the user decide what to change or improve; suggest concrete improvements when useful and keep edits consistent with the existing card. Do not rewrite the whole card unless asked.`;
-const editFinalizeNote = (card, saved) => `\n\nThis is an EXISTING card being revised. Current card:\n${JSON.stringify(card, null, 2)}\nOutput the COMPLETE updated card with the same keys. Keep every field the conversation did not change exactly as it is. ${saved ? 'Always return "lorebook": [].' : "Return the complete lorebook: keep the existing entries and apply any changes."}`;
+const editInterviewNote = (card) => `\n\nA card already exists for this character. The current card (including the user's hand edits):\n${JSON.stringify(card, null, 2)}\nHelp the user decide what to change or improve, and keep suggestions consistent with it. Do not rewrite the whole card unless asked.`;
+const editFinalizeNote = (card, saved) => `\n\nThis card ALREADY EXISTS. Current card, including the user's hand edits:\n${JSON.stringify(card, null, 2)}\nOutput a JSON object containing ONLY the keys that must change, each with its complete new value. Omit every unchanged key. This overrides any instruction to output all keys. Do not undo hand edits because of older chat messages. ${saved ? 'Never include "lorebook".' : 'If the lorebook changes, include the whole updated lorebook.'} If nothing needs to change, output {}.`;
+
+// Appended to the prompts even when the user has customized them.
+const REPLY_FORMAT = `\n\nEnd every reply with exactly these two lines, with nothing after them:
+Done: the parts already decided, comma-separated, chosen only from: Identity, Looks, Personality, Speech, Backstory, Scenario, Opening (write "none" if nothing is decided)
+Suggestions: option one | option two | option three | option four
+Give 3 or 4 short options (under 12 words each) written from the user's point of view. The user can tick several at once, so make them combinable where possible.`;
+const APPROVAL_RULES = `\n\nWhat counts: what the USER said, plus DESIGNER ideas the user clearly accepted. Leave out designer ideas the user rejected or ignored. If there is a PLAN, the latest one is the blueprint, and later USER corrections override it.`;
+const PLAN_PROMPT = `Before the character card is written, give the user a short plan to approve. Use only what the USER said or clearly accepted. Plain short lines, under 220 words, for: Name, Looks, Personality, Speech, Backstory, Scenario, Opening message, Lorebook (topics only). Mark small details you would add yourself with "(my addition)". If a current card is given, list only what will change. Do not write the card. No JSON.`;
+
+const CLICHE_RULE = `\nAvoid stock phrases such as: the smell of ozone, a breath they didn't know they were holding, a shiver down the spine, barely above a whisper, a mischievous glint, voice like velvet, "a testament to", "tapestry", "orbs" for eyes. Use specific details instead.`;
+const CLICHES = [/\bozone\b/i, /breath (s?he|they|you) (didn['’]t|did not|hadn['’]t) (know|realize)[^.]{0,20}holding/i, /shiver[^.]{0,20}(down|up) (\w+ )?spine/i,
+  /barely above a whisper/i, /mischievous (glint|grin|smile|spark)/i, /voice (like|as smooth as) (velvet|silk|honey)/i, /\ba testament to\b/i, /\btapestry\b/i,
+  /\borbs\b/i, /knuckles (turn\w*|went) white/i, /predatory (grin|smile)/i, /electricity (between|crackl)/i];
+const CHECK_FIELDS = ["description", "personality", "scenario", "first_mes", "alternate_greetings", "mes_example", "system_prompt", "post_history_instructions"];
+function findCliches(card) {
+  const issues = [];
+  for (const field of CHECK_FIELDS) {
+    const text = [].concat(card?.[field] || "").join("\n");
+    const hits = CLICHES.map((r) => text.match(r)?.[0]).filter(Boolean);
+    if (hits.length) issues.push({ field, problem: `Overused phrasing: “${hits.join("”, “")}”`, fix: `Replace these overused phrases with specific, fresh details, changing nothing else: ${hits.join("; ")}` });
+  }
+  return issues;
+}
+function findJson(text, key) {
+  for (let i = text.indexOf("{"); i >= 0; i = text.indexOf("{", i + 1)) {
+    const end = closingBrace(text, i);
+    if (end < 0) continue;
+    try { const o = JSON.parse(text.slice(i, end + 1)); if (Array.isArray(o[key])) return o[key]; } catch {}
+  }
+  return null;
+}
 
 const DRAFT_PATH = "draft.json";
 const SETTINGS_PATH = "settings.json";
@@ -390,7 +418,7 @@ async function streamText(messages, userId, signal, onPartial) {
   if (timedOut) throw new Error("The model stopped responding (no output for 2 minutes). Try again or choose a different connection.");
   if (userAbort) return { text: text.trim(), reasoning: reasoning.trim(), aborted: true };
   onPartial(text, reasoning);
-  return { text: text.trim(), reasoning: reasoning.trim(), aborted: false };
+  return { text: text.trim(), raw: text, reasoning: reasoning.trim(), aborted: false };
 }
 
 // ---------- cards ----------
@@ -407,10 +435,39 @@ function normalizeCard(c) {
       : [],
   };
 }
+const CARD_KEYS = ["name", "description", "personality", "scenario", "first_mes", "mes_example", "alternate_greetings", "system_prompt", "post_history_instructions", "creator_notes", "tags", "lorebook"];
+// Index of the brace closing the object that opens at i, or -1 if it never closes.
+function closingBrace(t, i) {
+  let depth = 0, inStr = false;
+  for (let j = i; j < t.length; j++) {
+    const c = t[j];
+    if (inStr) { if (c === "\\") j++; else if (c === '"') inStr = false; }
+    else if (c === '"') inStr = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return j;
+  }
+  return -1;
+}
+function findCardObject(text, allowEmpty) {
+  for (let i = text.indexOf("{"); i >= 0; i = text.indexOf("{", i + 1)) {
+    const end = closingBrace(text, i);
+    if (end < 0) continue;
+    const raw = text.slice(i, end + 1);
+    for (const candidate of [raw, raw.replace(/,\s*([}\]])/g, "$1")]) {
+      try {
+        const o = JSON.parse(candidate);
+        if (CARD_KEYS.some((k) => k in o) || (allowEmpty && !Object.keys(o).length)) return o;
+      } catch {}
+    }
+  }
+  return null;
+}
+const isCutOff = (text) => { const i = text.search(/\{\s*"/); return i >= 0 && closingBrace(text, i) < 0; };
+const unfence = (t) => t.replace(/^\s*```[a-z]*\n?/i, "").replace(/\n?```\s*$/, "");
 function parseCardJson(text) {
-  const a = text.indexOf("{"), b = text.lastIndexOf("}");
-  if (a < 0 || b <= a) throw new Error("the model did not return a card");
-  return normalizeCard(JSON.parse(text.slice(a, b + 1)));
+  const o = findCardObject(text);
+  if (!o) throw new Error("the model did not return a card");
+  return normalizeCard(o);
 }
 const pickCardFields = (c) => {
   const n = normalizeCard(c);
@@ -489,13 +546,13 @@ function ensureSwipes(m) {
 const view = (d) => d.messages.map((m) => ({
   role: m.role, content: m.content, reasoning: m.reasoning || "",
   swipe: m.swipe || 0, swipes: Array.isArray(m.swipes) ? m.swipes.length : 1,
-  attachments: m.attachments || [],
+  attachments: m.attachments || [], brief: !!m.brief,
 }));
 async function pushState(userId) {
   const { index, d } = await loadCtx(userId);
   const s = await loadSettings(userId);
   send({
-    type: "state", messages: view(d), card: d.card,
+    type: "state", messages: view(d), card: d.card, savedId: d.savedId || null,
     editing: d.editing ? { id: d.editing.id || null, name: d.editing.name, imported: !d.editing.id } : null,
     drafts: index.items, currentDraft: d._id,
     presets: [...BUILTIN_PRESETS, ...(s.presets || [])].map((p) => ({ id: p.id, name: p.name })), activePreset: s.activePreset || "",
@@ -510,7 +567,9 @@ async function runReply(userId, { swipe = false } = {}) {
   try {
     const cfg = await loadSettings(userId);
     let sys = cfg.interviewPrompt.trim() || DEFAULT_INTERVIEW_PROMPT;
-    if (d.editing) sys += editInterviewNote(d.editing.base);
+    sys += REPLY_FORMAT;
+    const current = currentCard(d);
+    if (current) sys += editInterviewNote(current);
     sys += guidanceFor(await presetText(userId));
     const src = swipe ? d.messages.slice(0, -1) : d.messages;
     const history = [];
@@ -564,7 +623,8 @@ async function handleRetry(userId) {
   const d = await loadDraft(userId);
   const last = d.messages[d.messages.length - 1];
   if (!last) return;
-  await runReply(userId, { swipe: last.role === "assistant" });
+  if (last.brief) await handlePlan(userId, { swipe: true });
+  else await runReply(userId, { swipe: last.role === "assistant" });
 }
 async function handleSwipe(dir, userId) {
   if (busy.has(userId)) return;
@@ -613,7 +673,92 @@ async function handleDeleteMessage(index, userId) {
   await pushState(userId);
 }
 
-async function handleFinalize(userId, presetId) {
+const currentCard = (d) => d.card || d.editing?.base || null;
+async function buildTranscript(d, userId) {
+  const images = [], lines = [];
+  for (const m of d.messages) {
+    const who = m.brief ? "PLAN" : m.role === "user" ? "USER" : "DESIGNER";
+    const body = m.role === "assistant" ? str(m.content).replace(/\n?[ \t]*(Done|Suggestions):[^\n]*/gi, "").trim() : str(m.content);
+    let line = `${who}: ${body}`;
+    for (const a of m.attachments || []) {
+      const f = await readJson(attPath(a.id), userId);
+      if (!f) continue;
+      if (a.kind === "text") line += `\n[Attached file: ${a.name}]\n${f.text.slice(0, 20000)}\n[End of file]`;
+      else { line += `\n[Attached image: ${a.name}]`; if (images.length < 6) images.push({ type: "image", data: f.data, mime_type: f.mime }); }
+    }
+    lines.push(line);
+  }
+  const text = lines.join("\n\n");
+  return images.length ? [{ type: "text", text: text + "\n\n(The attached images listed above follow, in order.)" }, ...images] : text;
+}
+async function writerExtras(cfg, presetId, userId) {
+  let sys = "";
+  if (cfg.styleNotes.trim()) sys += `\n\nAdditional requirements from the user (follow these):\n${cfg.styleNotes.trim()}`;
+  const preset = findPreset(cfg, presetId);
+  if (preset) sys += `\n\nStyle preset "${preset.name}" (follow this):\n${preset.text.trim()}`;
+  sys += guidanceFor(await presetText(userId));
+  if ((cfg.activePreset || "") !== (preset?.id || "")) {
+    cfg.activePreset = preset?.id || "";
+    await writeJson(SETTINGS_PATH, cfg, userId);
+  }
+  return sys;
+}
+const streamToChat = (messages, userId, signal, prefix = "") => streamText(messages, userId, signal,
+  (t, r) => send({ type: "stream", content: prefix + t, reasoning: r }, userId));
+
+async function handlePlan(userId, { presetId, swipe = false } = {}) {
+  if (busy.has(userId)) return;
+  const d = await loadDraft(userId);
+  if (!d.messages.length) { send({ type: "error", message: "Talk about your character first, then plan the card." }, userId); return; }
+  const { ac, release } = track(userId);
+  markBusy(userId, "reply");
+  try {
+    const cfg = await loadSettings(userId);
+    const current = currentCard(d);
+    let sys = PLAN_PROMPT + (await writerExtras(cfg, presetId ?? cfg.activePreset, userId));
+    if (current) sys += `\n\nCurrent card:\n${JSON.stringify(current, null, 2)}`;
+    const src = swipe ? { ...d, messages: d.messages.slice(0, -1) } : d;
+    const { text, reasoning } = await streamToChat([{ role: "system", content: sys }, { role: "user", content: await buildTranscript(src, userId) }], userId, ac.signal);
+    if (text) {
+      const last = d.messages[d.messages.length - 1];
+      if (swipe && last?.brief) {
+        ensureSwipes(last).swipes.push({ content: text, reasoning });
+        last.swipe = last.swipes.length - 1; last.content = text; last.reasoning = reasoning;
+      } else d.messages.push({ role: "assistant", brief: true, content: text, reasoning, swipes: [{ content: text, reasoning }], swipe: 0 });
+      await saveDraft(userId);
+    }
+  } catch (err) {
+    log("error", `plan failed: ${err.message}`);
+    if (!cancelled(err)) send({ type: "error", message: `Could not make the plan: ${err.message}` }, userId);
+  } finally {
+    release();
+    busy.delete(userId);
+    send({ type: "busy", value: false }, userId);
+    await pushState(userId);
+  }
+}
+
+// One card-writing request, with automatic recovery from cut-off or broken JSON.
+async function askForCard(base, allowEmpty, userId, signal) {
+  let output = "";
+  let res = await streamToChat(base, userId, signal);
+  output = res.raw ?? res.text;
+  let found = findCardObject(output, allowEmpty);
+  // Cut off: ask the model to continue. Broken JSON: ask it to repair.
+  for (let tries = 0; !found && !res.aborted && output && tries < 2; tries++) {
+    const cut = isCutOff(output);
+    const ask = cut ? "Your reply was cut off. Continue from exactly where it stopped. Output only the remaining characters, repeating nothing."
+      : "That was not valid JSON. Output the same card again as one valid JSON object and nothing else.";
+    res = await streamToChat([...base, { role: "assistant", content: output }, { role: "user", content: ask }], userId, signal, cut ? output : "");
+    const next = unfence(res.raw ?? res.text);
+    // Some models restart from the top instead of continuing.
+    output = cut && !/^\s*(```[a-z]*\s*)?\{\s*"/i.test(res.text) ? output + next : next;
+    found = findCardObject(output, allowEmpty);
+  }
+  return { found, output, reasoning: res.reasoning, aborted: res.aborted };
+}
+
+async function handleFinalize(userId, presetId, voice) {
   if (busy.has(userId)) return;
   const d = await loadDraft(userId);
   if (d.messages.length === 0) {
@@ -622,109 +767,207 @@ async function handleFinalize(userId, presetId) {
   }
   const { ac, release } = track(userId);
   markBusy(userId, "finalize");
+  let output = "";
   try {
-    const images = [];
-    const lines = [];
-    for (const m of d.messages) {
-      let line = `${m.role === "user" ? "USER" : "DESIGNER"}: ${m.content || ""}`;
-      for (const a of m.attachments || []) {
-        const f = await readJson(attPath(a.id), userId);
-        if (!f) continue;
-        if (a.kind === "text") line += `\n[Attached file: ${a.name}]\n${f.text.slice(0, 20000)}\n[End of file]`;
-        else { line += `\n[Attached image: ${a.name}]`; if (images.length < 6) images.push({ type: "image", data: f.data, mime_type: f.mime }); }
-      }
-      lines.push(line);
-    }
-    const transcript = lines.join("\n\n");
-    const userContent = images.length ? [{ type: "text", text: transcript + "\n\n(The attached images listed above follow, in order.)" }, ...images] : transcript;
     const cfg = await loadSettings(userId);
-    let sys = cfg.finalizePrompt.trim() || DEFAULT_FINALIZE_PROMPT;
-    if (d.editing) sys += editFinalizeNote(d.editing.base, !!d.editing.id);
-    if (cfg.styleNotes.trim()) sys += `\n\nAdditional requirements from the user (follow these):\n${cfg.styleNotes.trim()}`;
-    const preset = findPreset(cfg, presetId);
-    if (preset) sys += `\n\nStyle preset "${preset.name}" (follow this):\n${preset.text.trim()}`;
-    sys += guidanceFor(await presetText(userId));
-    if ((cfg.activePreset || "") !== (preset?.id || "")) {
-      cfg.activePreset = preset?.id || "";
-      await writeJson(SETTINGS_PATH, cfg, userId);
+    const current = currentCard(d);
+    let sys = (cfg.finalizePrompt.trim() || DEFAULT_FINALIZE_PROMPT) + APPROVAL_RULES + CLICHE_RULE;
+    if (voice) d.voice = voice;
+    if (d.voice) sys += `\n\nThe user chose this voice for the character. Dialogue must match it (do not just copy the line):\n${d.voice}`;
+    if (current) sys += editFinalizeNote(current, !!d.editing?.id);
+    sys += await writerExtras(cfg, presetId, userId);
+    const base = [{ role: "system", content: sys }, { role: "user", content: await buildTranscript(d, userId) }];
+    const two = !current;
+    if (two) {
+      base[0].content += "\n\nSTEP 1 of 2: write the character itself. Leave first_mes and mes_example as empty strings and alternate_greetings as an empty array.";
+      send({ type: "stage", label: "Step 1 of 2: writing the character" }, userId);
     }
-    const { text, aborted } = await streamText(
-      [{ role: "system", content: sys }, { role: "user", content: userContent }], userId, ac.signal,
-      (t, r) => send({ type: "stream", content: t, reasoning: r }, userId),
-    );
-    if (aborted) {
+    let res = await askForCard(base, !!current, userId, ac.signal);
+    output = res.output;
+    let found = res.found, partial = "";
+    if (two && found && !res.aborted) {
+      send({ type: "stage", label: "Step 2 of 2: writing the greeting and examples" }, userId);
+      const core = normalizeCard(found);
+      try {
+        const second = await askForCard([
+          { role: "system", content: sys + `\n\nSTEP 2 of 2. The finished character:\n${JSON.stringify(core, null, 2)}\nNow write only the keys first_mes, mes_example and alternate_greetings so that they sound and behave exactly like this character. Output one JSON object with those three keys. This overrides the instruction to output all keys.` },
+          base[1],
+        ], false, userId, ac.signal);
+        if (second.found && !second.aborted) {
+          const { first_mes, mes_example, alternate_greetings } = second.found;
+          found = { ...found, first_mes, mes_example, alternate_greetings };
+        } else partial = "The greeting and examples were not written.";
+      } catch (err) { partial = "The greeting and examples were not written."; log("warn", `step 2 failed: ${err.message}`); }
+      // Keep the finished first step even if the second one failed or was stopped.
+      if (partial) res.aborted = false;
+    }
+    if (res.aborted) {
       send({ type: "notice", message: "Stopped. No card was made." }, userId);
-    } else {
-      if (!text) throw new Error("empty response from the model");
-      const card = parseCardJson(text);
-      if (d.editing) { if (d.editing.id) card.lorebook = []; if (!card.name) card.name = d.editing.name; }
-      d.card = card;
-      await saveDraft(userId);
-      send({ type: "card", card }, userId);
+      return;
     }
+    if (!output) throw new Error(res.reasoning ? "the model used all its tokens thinking. Raise max response tokens or turn reasoning off in Settings" : "empty response from the model");
+    if (!found) throw new Error("the model did not return a usable card");
+    // Merge changes over the current card; empty values never wipe existing text.
+    const changes = Object.fromEntries(Object.entries(found).filter(([, v]) => !current || (v !== "" && v != null && !(Array.isArray(v) && !v.length))));
+    const card = normalizeCard({ ...(current || {}), ...changes });
+    if (d.editing) { if (d.editing.id) card.lorebook = []; if (!card.name) card.name = d.editing.name; }
+    d.card = card;
+    await saveDraft(userId);
+    send({ type: "card", card, issues: findCliches(card) }, userId);
+    if (partial) send({ type: "notice", message: `${partial} Tap Plan changes to add them.` }, userId);
   } catch (err) {
     log("error", `finalize failed: ${err.message}`);
     if (cancelled(err)) send({ type: "notice", message: "Stopped. No card was made." }, userId);
-    else send({ type: "error", message: `Could not build the card: ${err.message}` }, userId);
+    else send({ type: "error", message: `Could not build the card: ${err.message}. Your chat is safe, so you can try again.`, raw: output }, userId);
   } finally {
     release();
     busy.delete(userId);
     send({ type: "busy", value: false }, userId);
+    await pushState(userId);
+  }
+}
+
+// ---------- voice samples, check-up, stress test ----------
+async function handleVoices(userId) {
+  if (busy.has(userId)) return;
+  const d = await loadDraft(userId);
+  const { ac, release } = track(userId);
+  markBusy(userId, "voices");
+  let list = [];
+  try {
+    const sys = `From this character conversation, write three clearly different ways the character could talk, all consistent with what was decided. Output only JSON: {"voices":[{"label":"2 to 4 words","line":"one or two sentences spoken in character"}]}`;
+    const out = await generateText([{ role: "system", content: sys }, { role: "user", content: await buildTranscript(d, userId) }], userId, ac.signal);
+    list = (findJson(out, "voices") || []).map((v) => ({ label: str(v?.label), line: str(v?.line) })).filter((v) => v.line).slice(0, 3);
+    if (!list.length) send({ type: "notice", message: "No voice samples came back. Tap the button again to write the card." }, userId);
+    send({ type: "voices", draft: d._id, list }, userId);
+  } catch (err) {
+    if (!cancelled(err)) send({ type: "error", message: `Could not make voice samples: ${err.message}` }, userId);
+  } finally {
+    release();
+    busy.delete(userId);
+    send({ type: "busy", value: false }, userId);
+    await pushState(userId);
+  }
+}
+async function handleCheckup(card, draft, userId) {
+  const c = normalizeCard(card);
+  const issues = findCliches(c);
+  const { ac, release } = track(userId);
+  try {
+    const sys = `You are a strict editor of roleplay character cards. Find the most important quality problems: generic or interchangeable traits, the same information repeated across fields, a greeting that speaks or acts for {{user}}, contradictions, example dialogue without a distinct voice, a greeting with no hook. Output only JSON: {"issues":[{"field":"one of ${CHECK_FIELDS.join(", ")}","problem":"one short plain sentence","fix":"an instruction for rewriting that field"}]}. At most 6 issues; an empty array if the card is good.`;
+    const out = await generateText([{ role: "system", content: sys }, { role: "user", content: JSON.stringify(c, null, 2) }], userId, ac.signal);
+    const found = findJson(out, "issues");
+    if (!found) throw new Error("the reply could not be read");
+    for (const i of found.slice(0, 6)) if (CHECK_FIELDS.includes(i?.field) && str(i.fix)) issues.push({ field: i.field, problem: str(i.problem), fix: str(i.fix) });
+    send({ type: "report", draft, issues }, userId);
+  } catch (err) {
+    send({ type: "report", draft, issues, error: cancelled(err) ? "Check stopped." : `Check failed: ${err.message}` }, userId);
+  } finally { release(); }
+}
+const STRESS = [["Flirting", "*leans in close with a slow smile* You know, you're far more interesting than you let on."],
+  ["Insult", "Honestly? I think you're a fraud, and not even a good one."],
+  ["Silence", "*says nothing at all and just keeps looking at you*"]];
+async function handleStress(card, userId) {
+  if (busy.has(userId)) { send({ type: "stress_done", error: "Wait for the current reply to finish first." }, userId); return; }
+  const { ac, release } = track(userId);
+  busy.add(userId); kinds.set(userId, "test"); seq.set(userId, (seq.get(userId) || 0) + 1);
+  let error = "";
+  try {
+    const sys = characterSystem(card) + guidanceFor(await presetText(userId), "chat");
+    const name = str(card?.name) || "Character";
+    const opening = str(card?.first_mes).replaceAll("{{char}}", name).replaceAll("{{user}}", "User");
+    for (const [label, line] of STRESS) {
+      const messages = [{ role: "system", content: sys }, ...(opening ? [{ role: "assistant", content: opening }] : []), { role: "user", content: line }];
+      send({ type: "stress_result", label, line, content: await generateText(messages, userId, ac.signal) }, userId);
+    }
+  } catch (err) { if (!cancelled(err)) error = `Stress test failed: ${err.message}`; }
+  finally {
+    release();
+    busy.delete(userId);
+    send({ type: "stress_done", error }, userId);
   }
 }
 
 // ---------- saving ----------
+async function createLorebook(name, entries, userId) {
+  if (!entries.length) return { bookId: null, note: "" };
+  if (!can("world_books")) return { bookId: null, note: "Lorebook not saved: grant the World Books permission to Card Forge in the Extensions panel." };
+  try {
+    const book = await spindle.world_books.create({ name: `${name || "Character"} Lorebook`, description: "Generated by Card Forge" }, userId);
+    for (const e of entries) {
+      await spindle.world_books.entries.create(book.id, { key: e.keys, content: e.content, comment: e.comment, position: 0, selective: false, constant: false }, userId);
+    }
+    return { bookId: book.id, note: "" };
+  } catch (err) {
+    log("error", `lorebook create failed: ${err.message}`);
+    return { bookId: null, note: `Lorebook not saved: ${err.message}` };
+  }
+}
+const saving = new Set();
 async function handleSaveCard(card, userId) {
+  if (saving.has(userId)) return;
+  saving.add(userId);
+  try { await saveCharacter(card, userId); }
+  finally { saving.delete(userId); await pushState(userId); }
+}
+async function saveCharacter(card, userId) {
   const dto = normalizeCard(card);
   const d = await loadDraft(userId);
   d.card = dto;
   await saveDraft(userId);
   const { lorebook, ...fields } = dto;
+  const targetId = d.editing?.id || d.savedId;
 
-  if (d.editing?.id) {
+  if (targetId) {
     try {
-      let note = "";
-      try {
-        const old = await spindle.characters.get(d.editing.id, userId);
-        if (old) { await pushBackup(d.editing.id, old, userId); note = "Previous version saved; use History to restore it."; }
-      } catch (err) { log("warn", `backup failed: ${err.message}`); note = "Warning: could not back up the previous version."; }
-      await spindle.characters.update(d.editing.id, fields, userId);
-      send({ type: "saved", id: d.editing.id, name: dto.name, updated: true, lorebook: 0, note, noteBad: note.startsWith("Warning") }, userId);
+      const old = await spindle.characters.get(targetId, userId).catch(() => null);
+      if (!old && d.editing?.id) throw new Error("that character no longer exists");
+      if (old) {
+        let note = "Previous version saved; use History to restore it.", noteBad = false, extra = {};
+        try { await pushBackup(targetId, old, userId); }
+        catch (err) { note = "Warning: could not back up the previous version."; noteBad = true; }
+        if (d.savedId && !d.bookId && lorebook.length) {
+          const made = await createLorebook(dto.name, lorebook, userId);
+          if (made.bookId) { d.bookId = made.bookId; d.bookText = JSON.stringify(lorebook); extra = { world_book_ids: [made.bookId] }; }
+          if (made.note) { note += " " + made.note; noteBad = true; }
+        } else if (d.savedId && d.bookId && JSON.stringify(lorebook) !== d.bookText) {
+          note += " Lorebook changes were not applied; edit the lorebook in Lumiverse."; noteBad = true;
+        }
+        await spindle.characters.update(targetId, { ...fields, ...extra }, userId);
+        if (d.editing) { d.editing.base = dto.name ? { ...dto, lorebook: [] } : d.editing.base; d.editing.name = dto.name || d.editing.name; }
+        await saveDraft(userId);
+        send({ type: "saved", id: targetId, name: dto.name, updated: true, lorebook: 0, note, noteBad }, userId);
+        return;
+      }
+      d.savedId = null; d.bookId = null; // deleted in Lumiverse: create it again
     } catch (err) {
       log("error", `characters.update failed: ${err.message}`);
       send({ type: "save_unavailable", reason: err.message }, userId);
+      return;
     }
-    return;
   }
 
   if (typeof spindle.characters?.create !== "function") {
     send({ type: "save_unavailable", reason: "this Lumiverse build has no characters.create" }, userId);
     return;
   }
-  let bookId = null, note = "";
-  if (lorebook.length) {
-    if (!can("world_books")) {
-      note = "Lorebook not saved: grant the World Books permission to Card Forge in the Extensions panel.";
-    } else {
-      try {
-        const book = await spindle.world_books.create({ name: `${dto.name || "Character"} Lorebook`, description: "Generated by Card Forge" }, userId);
-        for (const e of lorebook) {
-          await spindle.world_books.entries.create(book.id, { key: e.keys, content: e.content, comment: e.comment, position: 0, selective: false, constant: false }, userId);
-        }
-        bookId = book.id;
-      } catch (err) {
-        log("error", `lorebook create failed: ${err.message}`);
-        note = `Lorebook not saved: ${err.message}`;
-      }
-    }
-  }
+  const { bookId, note } = await createLorebook(dto.name, lorebook, userId);
   try {
     const made = await spindle.characters.create({ ...fields, ...(bookId ? { world_book_ids: [bookId] } : {}) }, userId);
-    send({ type: "saved", id: made?.id ?? null, name: dto.name, updated: false, lorebook: bookId ? lorebook.length : 0, note }, userId);
+    d.savedId = made?.id ?? null; d.bookId = bookId; d.bookText = JSON.stringify(lorebook);
+    await saveDraft(userId);
+    send({ type: "saved", id: d.savedId, name: dto.name, updated: false, lorebook: bookId ? lorebook.length : 0, note }, userId);
   } catch (err) {
     log("error", `characters.create failed: ${err.message}`);
     send({ type: "save_unavailable", reason: err.message }, userId);
   }
+}
+// Keeps hand edits and field rewrites in the draft.
+async function handleUpdateCard(card, draftId, userId) {
+  const d = await loadDraft(userId);
+  if (d._id !== draftId) return;
+  d.card = normalizeCard(card);
+  await saveDraft(userId);
 }
 
 // ---------- editing existing characters ----------
@@ -772,7 +1015,11 @@ async function handleRestoreBackup(charId, ts, userId) {
     if (cur) await pushBackup(charId, cur, userId); // restoring is itself undoable
     await spindle.characters.update(charId, item.card, userId);
     const d = await loadDraft(userId);
-    if (d.editing?.id === charId) { d.editing.base = item.card; d.editing.name = item.card.name || d.editing.name; await saveDraft(userId); }
+    if (d.editing?.id === charId || d.savedId === charId) {
+      d.card = { ...item.card, lorebook: d.editing?.id ? [] : d.card?.lorebook || [] };
+      if (d.editing) { d.editing.base = item.card; d.editing.name = item.card.name || d.editing.name; }
+      await saveDraft(userId);
+    }
     send({ type: "restored", name: item.card.name }, userId);
     await handleListBackups(charId, userId);
     await pushState(userId);
@@ -940,7 +1187,12 @@ spindle.onFrontendMessage(async (raw, userId) => {
         return;
       }
       case "truncate": await handleTruncate(raw.index, userId); return;
-      case "finalize": await handleFinalize(userId, str(raw.presetId)); return;
+      case "plan": await handlePlan(userId, { presetId: str(raw.presetId) }); return;
+      case "update_card": await handleUpdateCard(raw.card, str(raw.draft), userId); return;
+      case "finalize": await handleFinalize(userId, str(raw.presetId), str(raw.voice)); return;
+      case "voices": await handleVoices(userId); return;
+      case "checkup": await handleCheckup(raw.card, str(raw.draft), userId); return;
+      case "stress": await handleStress(raw.card, userId); return;
       case "delete_message": await handleDeleteMessage(raw.index, userId); return;
       case "rewrite_field": await handleRewriteField(raw.key, raw.instruction, raw.values, userId); return;
       case "test_send": await handleTestSend(raw.card, raw.messages, userId); return;
