@@ -46,7 +46,8 @@ Give 3 or 4 short options (under 12 words each) written from the user's point of
 const APPROVAL_RULES = `\n\nWhat counts: what the USER said, plus DESIGNER ideas the user clearly accepted. Leave out designer ideas the user rejected or ignored. If there is a PLAN, the latest one is the blueprint, and later USER corrections override it.`;
 const PLAN_PROMPT = `Before the character card is written, give the user a short plan to approve. Use only what the USER said or clearly accepted. Plain short lines, under 220 words, for: Name, Looks, Personality, Speech, Backstory, Scenario, Opening message, Lorebook (topics only). Mark small details you would add yourself with "(my addition)". If a current card is given, list only what will change. Do not write the card. No JSON.`;
 
-const CLICHE_RULE = `\nAvoid stock phrases such as: the smell of ozone, a breath they didn't know they were holding, a shiver down the spine, barely above a whisper, a mischievous glint, voice like velvet, "a testament to", "tapestry", "orbs" for eyes. Use specific details instead.`;
+const CLICHE_RULE = `\nAvoid stock phrases such as: the smell of ozone, a breath they didn't know they were holding, a shiver down the spine, barely above a whisper, a mischievous glint, voice like velvet, "a testament to", "tapestry", "orbs" for eyes. Use specific details instead.
+Before answering, check: (1) no greeting makes {{user}} arrive, act, speak, offer or decide anything; (2) each fact appears in one field only, and personality adds psychology instead of repeating the description; (3) alternate greetings do not reuse the description's wording or signature details; (4) example dialogues differ in mood and structure, and no verbal tic or gesture appears in every one.`;
 const CLICHES = [/\bozone\b/i, /breath (s?he|they|you) (didn['’]t|did not|hadn['’]t) (know|realize)[^.]{0,20}holding/i, /shiver[^.]{0,20}(down|up) (\w+ )?spine/i,
   /barely above a whisper/i, /mischievous (glint|grin|smile|spark)/i, /voice (like|as smooth as) (velvet|silk|honey)/i, /\ba testament to\b/i, /\btapestry\b/i,
   /\borbs\b/i, /knuckles (turn\w*|went) white/i, /predatory (grin|smile)/i, /electricity (between|crackl)/i];
@@ -196,7 +197,7 @@ async function deleteDraft(id, userId) {
 }
 
 const blankSettings = () => ({
-  connectionId: null, interviewPrompt: "", finalizePrompt: "", styleNotes: "", temperature: null, maxTokens: null,
+  connectionId: null, checkConnectionId: null, interviewPrompt: "", finalizePrompt: "", styleNotes: "", temperature: null, maxTokens: null,
   reasoningMode: "inherit", reasoningEffort: "medium", presets: [], activePreset: "",
   presetId: "", presetBlockIds: null,
 });
@@ -214,6 +215,7 @@ function sanitizeSettings(x) {
   const modes = ["inherit", "off", "custom"], efforts = ["auto", "low", "medium", "high", "max"];
   return {
     connectionId: str(x.connectionId) || null,
+    checkConnectionId: str(x.checkConnectionId) || null,
     interviewPrompt: clean(x.interviewPrompt, DEFAULT_INTERVIEW_PROMPT),
     finalizePrompt: clean(x.finalizePrompt, DEFAULT_FINALIZE_PROMPT),
     styleNotes: str(x.styleNotes),
@@ -359,8 +361,9 @@ function raceAbort(promise, signal, ms) {
   });
 }
 
-async function quietText(messages, userId, signal) {
-  const s = await loadSettings(userId);
+async function quietText(messages, userId, signal, conn) {
+  const saved = await loadSettings(userId);
+  const s = conn ? { ...saved, connectionId: conn } : saved;
   let res;
   try {
     res = await raceAbort(spindle.generate.quiet(buildReq(messages, s, userId, signal), userId), signal, TOTAL_MS);
@@ -375,8 +378,9 @@ async function quietText(messages, userId, signal) {
 
 // Streams via quietStream; collects reasoning separately. Cancellable, with an idle
 // watchdog. Falls back to a normal call if streaming fails before any output.
-async function streamText(messages, userId, signal, onPartial) {
-  const s = await loadSettings(userId);
+async function streamText(messages, userId, signal, onPartial, conn) {
+  const saved = await loadSettings(userId);
+  const s = conn ? { ...saved, connectionId: conn } : saved;
   const inner = new AbortController();
   let timedOut = false, userAbort = false, timer;
   const onAbort = () => { userAbort = true; inner.abort(); };
@@ -407,7 +411,7 @@ async function streamText(messages, userId, signal, onPartial) {
     if (!userAbort && !timedOut) {
       if (!text && !reasoning) {
         clearTimeout(timer);
-        return { text: await quietText(messages, userId, signal), reasoning: "", aborted: false };
+        return { text: await quietText(messages, userId, signal, conn), reasoning: "", aborted: false };
       }
       throw err;
     }
@@ -422,12 +426,12 @@ async function streamText(messages, userId, signal, onPartial) {
 }
 
 // Same streaming route as the chat: some connections return nothing to non-streaming calls.
-async function generateText(messages, userId, signal) {
-  const { text, reasoning, aborted } = await streamText(messages, userId, signal, () => {});
+async function generateText(messages, userId, signal, conn) {
+  const { text, reasoning, aborted } = await streamText(messages, userId, signal, () => {}, conn);
   if (aborted) throw Object.assign(new Error("Cancelled."), { cancelled: true });
   if (text) return text;
   if (reasoning) throw new Error("the model spent its whole reply thinking. Turn reasoning off or raise max response tokens in Settings");
-  return quietText(messages, userId, signal);
+  return quietText(messages, userId, signal, conn);
 }
 
 // ---------- cards ----------
@@ -864,7 +868,7 @@ async function handleCheckup(card, draft, userId) {
   const { ac, release } = track(userId);
   try {
     const sys = `You are a strict editor of roleplay character cards. Find the most important quality problems: generic or interchangeable traits, the same information repeated across fields, a greeting that speaks or acts for {{user}}, contradictions, example dialogue without a distinct voice, a greeting with no hook. Output only JSON: {"issues":[{"field":"one of ${CHECK_FIELDS.join(", ")}","problem":"one short plain sentence","fix":"an instruction for rewriting that field"}]}. At most 6 issues; an empty array if the card is good.`;
-    const out = await generateText([{ role: "system", content: sys }, { role: "user", content: JSON.stringify(c, null, 2) }], userId, ac.signal);
+    const out = await generateText([{ role: "system", content: sys }, { role: "user", content: JSON.stringify(c, null, 2) }], userId, ac.signal, (await loadSettings(userId)).checkConnectionId);
     const found = findJson(out, "issues");
     if (!found) throw new Error("the reply could not be read");
     for (const i of found.slice(0, 6)) if (CHECK_FIELDS.includes(i?.field) && str(i.fix)) issues.push({ field: i.field, problem: str(i.problem), fix: str(i.fix) });
@@ -1058,12 +1062,36 @@ async function handleRewriteField(key, instruction, values, userId) {
     const user = `Rest of the card:\n${JSON.stringify(rest, null, 2)}\n\nCurrent "${key}":\n${str(values[key]) || "(empty)"}\n\nInstruction: ${ins}`;
     const out = stripFences(await generateText([{ role: "system", content: sys }, { role: "user", content: user }], userId, ac.signal));
     send({ type: "field", key, value: out }, userId);
+    return out;
   } catch (err) {
     log("error", `rewrite failed: ${err.message}`);
     if (!cancelled(err)) send({ type: "error", message: `Rewrite failed: ${err.message}` }, userId);
   } finally {
     release();
     send({ type: "field_busy", key, value: false }, userId);
+  }
+}
+
+// Fix every reported field one after another, so each rewrite sees the earlier ones.
+async function handleFixAll(issues, values, userId) {
+  if (busy.has(userId)) { send({ type: "fix_done", fixed: [], error: "Wait for the current reply to finish first." }, userId); return; }
+  const byField = new Map();
+  for (const i of Array.isArray(issues) ? issues : []) {
+    if (CHECK_FIELDS.includes(i?.field) && str(i.fix)) byField.set(i.field, [...(byField.get(i.field) || []), `${str(i.problem)} ${str(i.fix)}`]);
+  }
+  const current = { ...(values || {}) }, fixed = [];
+  markBusy(userId, "fix");
+  try {
+    for (const [key, notes] of byField) {
+      send({ type: "fix_progress", n: fixed.length + 1, total: byField.size }, userId);
+      const out = await handleRewriteField(key, notes.join(" Also: "), current, userId);
+      if (!out) break;
+      current[key] = out; fixed.push(key);
+    }
+  } finally {
+    busy.delete(userId);
+    send({ type: "busy", value: false }, userId);
+    send({ type: "fix_done", fixed, total: byField.size }, userId);
   }
 }
 
@@ -1200,6 +1228,7 @@ spindle.onFrontendMessage(async (raw, userId) => {
       case "update_card": await handleUpdateCard(raw.card, str(raw.draft), userId); return;
       case "finalize": await handleFinalize(userId, str(raw.presetId), str(raw.voice)); return;
       case "voices": await handleVoices(userId); return;
+      case "fix_all": await handleFixAll(raw.issues, raw.values, userId); return;
       case "checkup": await handleCheckup(raw.card, str(raw.draft), userId); return;
       case "stress": await handleStress(raw.card, userId); return;
       case "delete_message": await handleDeleteMessage(raw.index, userId); return;

@@ -365,7 +365,7 @@ export function setup(ctx) {
       backups = null, presetBlocks = null, presetTimer = 0, testMsgs = [], testBusy = false, testLive = { text: "", reasoning: "" }, tokenTimer = 0;
   const thinkOpen = {}, prevVals = {}, fieldBusy = {};
   const picked = new Set();
-  let pickedFor = "", voices = null, stage = "", report = null, checking = false, stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
+  let pickedFor = "", voices = null, stage = "", report = null, checking = false, fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
   const mkBtn = (label, fn, cls) => { const b = el("button", cls || "", label); b.onclick = fn; return b; };
   const send = (m) => ctx.sendToBackend(m);
@@ -704,7 +704,23 @@ export function setup(ctx) {
     });
     check.disabled = checking;
     box.appendChild(check);
+    if (fixing) {
+      box.appendChild(el("div", "note", `Fixing ${fixing.n} of ${fixing.total}...`));
+      box.appendChild(mkBtn("Stop", () => send({ type: "stop" }), "stop"));
+      return;
+    }
     if (!report || report.draft !== cardDraft) return;
+    const open = report.issues.filter((i) => root.querySelector(`[data-key="${i.field}"]`));
+    if (open.length > 1) box.appendChild(mkBtn(`Fix all ${open.length}`, () => {
+      fixing = { n: 1, total: new Set(open.map((i) => i.field)).size };
+      fixedKeys = [];
+      send({ type: "fix_all", issues: open, values: readStrings() });
+      renderReport();
+    }, "primary"));
+    if (fixedKeys.length) box.appendChild(mkBtn("Undo all fixes", () => {
+      for (const k of fixedKeys) root.querySelector(`[data-undo="${k}"]`)?.click();
+      fixedKeys = []; renderReport();
+    }));
     if (report.error) box.appendChild(el("div", "note", report.error));
     else if (!report.issues.length && report.full) box.appendChild(el("div", "note", "No problems found."));
     for (const issue of report.issues) {
@@ -869,7 +885,11 @@ export function setup(ctx) {
     sel.appendChild(Object.assign(el("option", "", "Active / default connection"), { value: "" }));
     for (const c of cfg.connections) sel.appendChild(Object.assign(el("option", "", `${c.name}${c.model ? " (" + c.model + ")" : ""}${c.is_default ? " [default]" : ""}`), { value: c.id }));
     sel.value = s.connectionId || "";
-    box.appendChild(field("Connection profile", sel));
+    box.appendChild(field("Connection profile (writes the cards)", sel));
+    const chk = sel.cloneNode(true); chk.id = "s_check";
+    chk.options[0].textContent = "Same as above";
+    chk.value = s.checkConnectionId || "";
+    box.appendChild(field("Quality check model (a different one catches more)", chk));
     const rs = document.createElement("select"); rs.id = "s_reason";
     for (const [v, l] of REASON) rs.appendChild(Object.assign(el("option", "", l), { value: v }));
     rs.value = s.reasoningMode === "inherit" ? "inherit" : s.reasoningMode === "off" ? "off" : s.reasoningEffort;
@@ -942,7 +962,7 @@ export function setup(ctx) {
     const r = $("s_reason").value;
     const presetsOut = [...root.querySelectorAll("[data-preset]")].map((b) => ({
       id: b.dataset.preset, name: b.querySelector("[data-pn]").value, text: b.querySelector("[data-pt]").value }));
-    return { connectionId: $("s_conn").value || null, temperature: n("s_temp"), maxTokens: n("s_max"),
+    return { connectionId: $("s_conn").value || null, checkConnectionId: $("s_check").value || null, temperature: n("s_temp"), maxTokens: n("s_max"),
       reasoningMode: r === "inherit" ? "inherit" : r === "off" ? "off" : "custom", reasoningEffort: r === "inherit" || r === "off" ? "medium" : r,
       interviewPrompt: $("s_int").value, finalizePrompt: $("s_fin").value, styleNotes: $("s_style").value,
       presets: presetsOut, activePreset,
@@ -1105,9 +1125,16 @@ export function setup(ctx) {
       case "stage": stage = msg.label; live = { text: "", reasoning: "" }; renderChat(); break;
       case "voices": voices = { draft: msg.draft, list: msg.list || [] }; renderChat(); break;
       case "report": checking = false; report = { draft: msg.draft, issues: msg.issues || [], error: msg.error, full: true }; renderReport(); break;
+      case "fix_progress": if (fixing) fixing.n = msg.n; renderReport(); break;
+      case "fix_done":
+        fixing = null; fixedKeys = msg.fixed || [];
+        if (report) report = { ...report, full: false, issues: report.issues.filter((i) => !fixedKeys.includes(i.field)) };
+        renderReport();
+        toast(msg.error || `Fixed ${fixedKeys.length} of ${msg.total} fields. Read them over, then tap ${editing?.id || savedId ? "Update" : "Save"}.`, !!msg.error);
+        break;
       case "stress_result": stressRows?.push(msg); renderTest(); break;
       case "stress_done": testBusy = false; renderTest(); if (msg.error) toast(msg.error, true); break;
-      case "card": card = msg.card; checking = false; report = { draft: currentDraft, issues: msg.issues || [] }; renderCard(); show("card"); renderChat(); break;
+      case "card": card = msg.card; checking = false; fixedKeys = []; report = { draft: currentDraft, issues: msg.issues || [] }; renderCard(); show("card"); renderChat(); break;
       case "tokens": {
         let total = 0;
         for (const [k, n] of Object.entries(msg.counts || {})) {
