@@ -293,7 +293,7 @@ function textAtt(name, text) {
   return { name, kind: "text", text: truncated ? text.slice(0, 60000) : text, truncated };
 }
 
-const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib", "review"];
+const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib", "review", "npc"];
 
 export function setup(ctx) {
   const host = document.createElement("div");
@@ -347,9 +347,11 @@ export function setup(ctx) {
       ${tile("drafts", "card", "Your drafts", "Pick up where you left off")}
       ${tile("pick", "chat", "Revise a character", "Improve one you already have")}
       ${tile("imp", "plus", "Import a card", "PNG, JSON, .charx or pasted text")}
+      ${tile("npcs", "plus", "NPCs", "Make side characters for the story")}
       ${tile("review", "test", "Review a real chat", "Find where the character drifted and fix the card")}
       ${tile("hist", "lib", "Version history", "Restore an earlier version")}</div></main>
     <main id="reviewview" hidden><div class="pane" id="reviewpane"></div></main>
+    <main id="npcview" hidden><div class="pane" id="npcpane"></div></main>
     <nav id="nav">${[["chat", "Chat"], ["card", "Card"], ["test", "Test"], ["lib", "Library"]].map(([k, l]) => `<button id="nav_${k}">${ICONS[k]}<span>${l}</span></button>`).join("")}</nav>
   </div>`;
 
@@ -369,7 +371,7 @@ export function setup(ctx) {
       backups = null, presetBlocks = null, presetTimer = 0, testMsgs = [], testBusy = false, testLive = { text: "", reasoning: "" }, tokenTimer = 0;
   const thinkOpen = {}, prevVals = {}, fieldBusy = {};
   const picked = new Set();
-  let pickedFor = "", voices = null, stage = "", report = null, checking = false, portrait = null, portraitFor = "", portraitWish = "", painting = false, chats = null, chatsError = "", chosenChat = null, reviewStatus = "", fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
+  let pickedFor = "", voices = null, stage = "", report = null, checking = false, npcs = null, npcTimer = 0, npcIdea = "", npcChat = "", portrait = null, portraitFor = "", portraitWish = "", painting = false, chats = null, chatsError = "", chosenChat = null, reviewStatus = "", fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
   const mkBtn = (label, fn, cls) => { const b = el("button", cls || "", label); b.onclick = fn; return b; };
   const send = (m) => ctx.sendToBackend(m);
@@ -640,6 +642,7 @@ export function setup(ctx) {
     box.appendChild(pbox);
     const rep_ = el("div", "report"); rep_.id = "report";
     box.appendChild(rep_);
+    box.appendChild(mkBtn("NPCs (side characters)", openNpcs));
     for (const [title, fields] of SECTIONS) {
       if (title === "Lorebook" && editing?.id) continue;
       const body = el("div", "sec");
@@ -828,6 +831,70 @@ export function setup(ctx) {
       reviewStatus = "Starting...";
       send({ type: "review_chat", chatId: chosenChat, range: Number(range.value), budget: Number(budget.value), includeHidden: hid.checked, card });
     }, "primary"));
+  }
+
+  // ---------- NPCs ----------
+  function openNpcs() {
+    npcs = null; chats = null; chatsError = ""; npcChat = "";
+    renderNpcs(); show("npc");
+    send({ type: "get_npcs" });
+    const id = editing?.id || savedId;
+    if (id) send({ type: "list_chats", characterId: id });
+  }
+  function renderNpcs() {
+    const box = $("npcpane");
+    box.textContent = "";
+    box.appendChild(el("h2", "", "NPCs"));
+    if (busy && busyKind === "npcs") {
+      box.append(el("div", "note dots", "Making NPCs"), mkBtn("Stop", () => send({ type: "stop" }), "stop"));
+      return;
+    }
+    const pick = (label, options, value, parent = box) => {
+      const sel = el("select");
+      for (const [v, t] of options) { const o = el("option", "", t); o.value = v; sel.appendChild(o); }
+      sel.value = value;
+      const l = el("label", "f", label); l.appendChild(sel); parent.appendChild(l);
+      return sel;
+    };
+    const idea = el("textarea"); idea.rows = 2; idea.placeholder = "Her strict landlord, three college friends..."; idea.value = npcIdea;
+    idea.oninput = () => { npcIdea = idea.value; };
+    box.appendChild(idea);
+    const count = pick("How many", [["1", "1"], ["3", "3"], ["5", "5"]], "3");
+    box.appendChild(mkBtn("Make from idea", () => send({ type: "gen_npcs", idea: npcIdea, count: Number(count.value) }), "primary"));
+    if (chats?.length) {
+      box.appendChild(el("h2", "", "Or find them in a chat"));
+      const chat = pick("Chat", chats.map((c) => [c.id, c.name || "Untitled chat"]), npcChat || chats[0].id);
+      chat.onchange = () => { npcChat = chat.value; };
+      const range = pick("How much of the chat", [["200", "Last 200 messages"], ["1000", "Last 1000 messages"], ["0", "Whole chat"]], "0");
+      const budget = pick("Most it may read", [["10000", "About 10k tokens"], ["30000", "About 30k tokens"], ["60000", "About 60k tokens"]], "30000");
+      box.appendChild(el("div", "note", "Hidden messages are included. A sample is sent to your model."));
+      box.appendChild(mkBtn("Find in chat", () => send({ type: "gen_npcs", chatId: chat.value, range: Number(range.value), budget: Number(budget.value) })));
+    } else box.appendChild(el("div", "note", editing?.id || savedId ? chatsError || "No chats to search yet." : "Save this character to search its chats and save NPCs."));
+    if (!npcs?.length) return;
+    box.appendChild(el("h2", "", "Made so far"));
+    const draft = currentDraft;
+    const keep = () => { clearTimeout(npcTimer); npcTimer = setTimeout(() => send({ type: "update_npcs", draft, list: npcs }), 500); };
+    npcs.forEach((n, i) => {
+      const card = el("div", "fw");
+      for (const [key, rows] of [["name", 1], ["keys", 1], ["content", 6]]) {
+        const inp = rows > 1 ? el("textarea") : el("input");
+        if (rows > 1) inp.rows = rows;
+        inp.value = key === "keys" ? [].concat(n.keys).join(", ") : n[key];
+        inp.setAttribute("aria-label", key === "keys" ? "Trigger words" : key);
+        inp.disabled = n.saved;
+        inp.oninput = () => { n[key] = inp.value; keep(); };
+        if (key === "keys") card.appendChild(el("div", "note", "Trigger words"));
+        card.appendChild(inp);
+      }
+      const row = el("div", "rw");
+      row.append(mkBtn("Make full card", () => { send({ type: "npc_card", npc: n }); show("chat"); }, "mini"),
+        armBtn("Remove", () => { npcs.splice(i, 1); clearTimeout(npcTimer); send({ type: "update_npcs", draft, list: npcs }); renderNpcs(); }, "mini"));
+      if (n.saved) row.appendChild(el("span", "note", "Saved. Edit it in Lumiverse."));
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+    const unsaved = npcs.filter((n) => !n.saved).length;
+    if (unsaved) box.appendChild(mkBtn(`Save ${unsaved} to lorebook`, () => { clearTimeout(npcTimer); send({ type: "save_npcs", draft, list: npcs }); }, "primary"));
   }
 
   function downloadV2(c) {
@@ -1175,6 +1242,7 @@ export function setup(ctx) {
     const id = editing?.id || savedId;
     if (id) send({ type: "list_chats", characterId: id });
   };
+  $("npcs").onclick = openNpcs;
   $("pick").onclick = () => { characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
   $("q").addEventListener("input", renderPicker);
   $("pickback").onclick = () => show("lib");
@@ -1199,7 +1267,7 @@ export function setup(ctx) {
         if (currentDraft !== portraitFor) { portraitFor = currentDraft; portrait = null; painting = false; send({ type: "get_portrait" }); } currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
         if (typeof msg.busy === "boolean") { busy = msg.busy; busyKind = msg.busyKind || ""; }
         renderChat(); if (screen === "drafts") renderDrafts(); break;
-      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); break;
+      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); if (screen === "npc" && busy && busyKind === "npcs") renderNpcs(); break;
       case "preset_blocks": renderPresetBlocks(msg); break;
       case "preset_preview": {
         const info = $("s_pinfo");
@@ -1237,7 +1305,13 @@ export function setup(ctx) {
         portrait = msg.url; painting = false; renderPortrait();
         if (msg.error) toast(msg.error, true);
         break;
-      case "chats": chats = msg.list || []; chatsError = msg.error || ""; if (screen === "review") renderReview(); break;
+      case "chats": chats = msg.list || []; chatsError = msg.error || ""; if (screen === "review") renderReview(); if (screen === "npc") renderNpcs(); break;
+      case "npcs":
+        if (msg.draft !== currentDraft) break;
+        npcs = msg.list || [];
+        if (screen === "npc") renderNpcs();
+        if (msg.error || msg.note) toast(msg.error || msg.note, !!msg.error);
+        break;
       case "review_status": reviewStatus = msg.text; if (screen === "review") renderReview(); break;
       case "review_done": reviewStatus = ""; if (screen === "review") renderReview(); if (msg.error) toast(msg.error, true); break;
       case "stress_result": stressRows?.push(msg); renderTest(); break;
