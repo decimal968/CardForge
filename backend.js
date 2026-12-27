@@ -1055,7 +1055,7 @@ function sampleChat(msgs, flagged, budgetTokens) {
     return `${gap}#${i + 1} ${msgs[i].is_user ? "USER" : "CHARACTER"}: ${str(msgs[i].content).slice(0, 1200)}`;
   }).join("\n\n");
 }
-async function handleReviewChat(chatId, range, budget, card, userId) {
+async function handleReviewChat(chatId, range, budget, card, userId, includeHidden = true) {
   if (busy.has(userId)) { send({ type: "review_done", error: "Wait for the current reply to finish first." }, userId); return; }
   const { ac, release } = track(userId);
   markBusy(userId, "review");
@@ -1065,7 +1065,8 @@ async function handleReviewChat(chatId, range, budget, card, userId) {
     const current = card ? normalizeCard(card) : currentCard(d);
     if (!current) throw new Error("there is no card to compare the chat with");
     send({ type: "review_status", text: "Reading the chat..." }, userId);
-    const msgs = (await readMessages(chatId, Math.max(0, Number(range) || 0))).filter((m) => !m.hidden && m.role !== "system" && str(m.content).trim());
+    const msgs = (await readMessages(chatId, Math.max(0, Number(range) || 0))).filter((m) => (includeHidden || !m.hidden) && m.role !== "system" && str(m.content).trim());
+    const hiddenCount = msgs.filter((m) => m.hidden).length;
     if (!msgs.some((m) => !m.is_user)) throw new Error("this chat has no replies to review");
     const scan = scanChat(msgs);
     const excerpts = sampleChat(msgs, scan.flagged, Math.min(Math.max(Number(budget) || 30000, 5000), 100000));
@@ -1084,7 +1085,7 @@ async function handleReviewChat(chatId, range, budget, card, userId) {
     d.card = current;
     await saveDraft(userId);
     send({ type: "card", card: current }, userId);
-    send({ type: "report", draft: d._id, issues, summary: `Reviewed ${msgs.length} messages. ${summary}` }, userId);
+    send({ type: "report", draft: d._id, issues, summary: `Reviewed ${msgs.length} messages${hiddenCount ? `, including ${hiddenCount} hidden ones` : ""}. ${summary}` }, userId);
   } catch (err) { if (!cancelled(err)) error = `Review failed: ${err.message}`; }
   finally {
     release();
@@ -1428,7 +1429,7 @@ spindle.onFrontendMessage(async (raw, userId) => {
       case "set_portrait": await handleSetPortrait(str(raw.draft), str(raw.url), userId); return;
       case "gen_portrait": await handleGenPortrait(raw.card, str(raw.extra), userId); return;
       case "list_chats": await handleListChats(str(raw.characterId), userId); return;
-      case "review_chat": await handleReviewChat(str(raw.chatId), raw.range, raw.budget, raw.card, userId); return;
+      case "review_chat": await handleReviewChat(str(raw.chatId), raw.range, raw.budget, raw.card, userId, raw.includeHidden !== false); return;
       case "checkup": await handleCheckup(raw.card, str(raw.draft), userId); return;
       case "stress": await handleStress(raw.card, userId); return;
       case "delete_message": await handleDeleteMessage(raw.index, userId); return;

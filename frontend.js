@@ -818,10 +818,15 @@ export function setup(ctx) {
     };
     const range = pick("How much of the chat", [["200", "Last 200 messages"], ["1000", "Last 1000 messages"], ["0", "Whole chat"]], "200");
     const budget = pick("Most the review may read", [["10000", "About 10k tokens"], ["30000", "About 30k tokens"], ["60000", "About 60k tokens"]], "30000");
+    const hid = el("input"); hid.type = "checkbox"; hid.checked = true;
+    const hidRow = el("label", "chk"), hidText = el("div", "ct");
+    hidText.append(el("span", "", "Include hidden messages"), el("small", "", "Keep this on if a memory extension hides older messages."));
+    hidRow.append(hid, hidText);
+    box.appendChild(hidRow);
     box.appendChild(el("div", "note", "The sampled messages are sent to your quality check model. Your chat is only read, never changed."));
     box.appendChild(mkBtn("Review this chat", () => {
       reviewStatus = "Starting...";
-      send({ type: "review_chat", chatId: chosenChat, range: Number(range.value), budget: Number(budget.value), card });
+      send({ type: "review_chat", chatId: chosenChat, range: Number(range.value), budget: Number(budget.value), includeHidden: hid.checked, card });
     }, "primary"));
   }
 
