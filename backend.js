@@ -958,11 +958,18 @@ async function handleGenPortrait(card, extra, userId) {
 async function applyPortrait(d, charId, userId) {
   const p = await readJson(portraitPath(d._id), userId, null);
   if (!p?.data || d.portraitApplied === `${charId}:${p.at}`) return "";
+  let tempId = null;
   try {
-    await spindle.characters.setAvatar(charId, { data: new Uint8Array(Buffer.from(p.data, "base64")), filename: `portrait.${p.mime.split("/")[1]}`, mime_type: p.mime }, userId);
+    if (!can("images")) throw new Error("grant the Images permission to Card Forge");
+    // Lumiverse turns the picture into file data itself: extensions aren't allowed to.
+    const temp = await spindle.images.uploadFromDataUrl(`data:${p.mime};base64,${p.data}`, `portrait.${p.mime.split("/")[1]}`, userId);
+    tempId = temp.id;
+    const data = await spindle.images.readBinary(tempId, userId);
+    await spindle.characters.setAvatar(charId, { data, filename: `portrait.${p.mime.split("/")[1]}`, mime_type: p.mime }, userId);
     d.portraitApplied = `${charId}:${p.at}`;
     return " Portrait set.";
   } catch (err) { return ` Portrait not set: ${err.message}`; }
+  finally { if (tempId) await spindle.images.delete(tempId, userId).catch(() => {}); }
 }
 
 // ---------- review of a real chat (read only) ----------
