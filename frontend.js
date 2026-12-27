@@ -138,6 +138,8 @@ input[type=checkbox]{width:auto;margin-top:3px;flex:none}
 .chk{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--s1)}
 .chk .ct{display:flex;flex-direction:column;min-width:0}.chk .ct small{color:var(--dim);overflow-wrap:anywhere}
 .preset{border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.hero.has-img{min-height:340px;background-size:cover;background-position:center top;color:#fff}.hero.has-img .av{display:none}.hero.has-img p,.hero.has-img .total{color:#ffffffd0}.hero.has-img .pills span{background:#0008}
+.portrait{display:flex;flex-direction:column;gap:8px}.portrait .rw button{flex:1}
 .toast{position:absolute;left:12px;right:12px;bottom:76px;padding:10px 13px;border-radius:12px;background:var(--elev);border:1px solid var(--pri);box-shadow:0 8px 28px #0007;font-size:13px;z-index:5}
 .toast.bad{border-color:var(--danger)}
 @media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:"..."}}
@@ -291,7 +293,7 @@ function textAtt(name, text) {
   return { name, kind: "text", text: truncated ? text.slice(0, 60000) : text, truncated };
 }
 
-const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib"];
+const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib", "review"];
 
 export function setup(ctx) {
   const host = document.createElement("div");
@@ -345,7 +347,9 @@ export function setup(ctx) {
       ${tile("drafts", "card", "Your drafts", "Pick up where you left off")}
       ${tile("pick", "chat", "Revise a character", "Improve one you already have")}
       ${tile("imp", "plus", "Import a card", "PNG, JSON, .charx or pasted text")}
+      ${tile("review", "test", "Review a real chat", "Find where the character drifted and fix the card")}
       ${tile("hist", "lib", "Version history", "Restore an earlier version")}</div></main>
+    <main id="reviewview" hidden><div class="pane" id="reviewpane"></div></main>
     <nav id="nav">${[["chat", "Chat"], ["card", "Card"], ["test", "Test"], ["lib", "Library"]].map(([k, l]) => `<button id="nav_${k}">${ICONS[k]}<span>${l}</span></button>`).join("")}</nav>
   </div>`;
 
@@ -365,7 +369,7 @@ export function setup(ctx) {
       backups = null, presetBlocks = null, presetTimer = 0, testMsgs = [], testBusy = false, testLive = { text: "", reasoning: "" }, tokenTimer = 0;
   const thinkOpen = {}, prevVals = {}, fieldBusy = {};
   const picked = new Set();
-  let pickedFor = "", voices = null, stage = "", report = null, checking = false, fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
+  let pickedFor = "", voices = null, stage = "", report = null, checking = false, portrait = null, portraitFor = "", portraitWish = "", painting = false, chats = null, chatsError = "", chosenChat = null, reviewStatus = "", fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
   const mkBtn = (label, fn, cls) => { const b = el("button", cls || "", label); b.onclick = fn; return b; };
   const send = (m) => ctx.sendToBackend(m);
@@ -631,6 +635,9 @@ export function setup(ctx) {
     tot.id = "total";
     hero.append(av, nm, el("p", "", (card.personality || card.description || "").replaceAll("{{char}}", card.name || "They").slice(0, 220)), pills, tot);
     box.appendChild(hero);
+    hero.id = "hero";
+    const pbox = el("div", "portrait"); pbox.id = "portraitbox";
+    box.appendChild(pbox);
     const rep_ = el("div", "report"); rep_.id = "report";
     box.appendChild(rep_);
     for (const [title, fields] of SECTIONS) {
@@ -690,6 +697,7 @@ export function setup(ctx) {
     for (const n of names) { const b = mkBtn(n === "Scenario and messages" ? "Scenes" : n, () => select(n)); b.dataset.tab = n; tabs.appendChild(b); }
     select(activeTab);
     renderReport();
+    renderPortrait();
     scheduleTokens();
   }
 
@@ -721,6 +729,7 @@ export function setup(ctx) {
       for (const k of fixedKeys) root.querySelector(`[data-undo="${k}"]`)?.click();
       fixedKeys = []; renderReport();
     }));
+    if (report.summary) box.appendChild(el("div", "note", report.summary));
     if (report.error) box.appendChild(el("div", "note", report.error));
     else if (!report.issues.length && report.full) box.appendChild(el("div", "note", "No problems found."));
     for (const issue of report.issues) {
@@ -738,6 +747,82 @@ export function setup(ctx) {
       }));
       box.appendChild(row);
     }
+  }
+
+  // ---------- portrait ----------
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.9);
+  }
+  function renderPortrait() {
+    const box = $("portraitbox"), hero = $("hero");
+    if (!box || !hero) return;
+    hero.classList.toggle("has-img", !!portrait);
+    hero.style.backgroundImage = portrait ? `linear-gradient(transparent 45%, #000d), url("${portrait}")` : "";
+    box.textContent = "";
+    if (painting) {
+      box.append(el("div", "note dots", "Painting the portrait"), mkBtn("Stop", () => send({ type: "stop" }), "stop"));
+      return;
+    }
+    const file = el("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      try { send({ type: "set_portrait", draft: cardDraft, url: await shrink(file.files[0]) }); }
+      catch { toast("Could not read that picture.", true); }
+    };
+    const wish = el("input"); wish.placeholder = "Art style or details (optional)"; wish.value = portraitWish;
+    wish.oninput = () => { portraitWish = wish.value; };
+    const row = el("div", "rw");
+    row.append(mkBtn(portrait ? "Change picture" : "Upload picture", () => file.click()),
+      mkBtn(portrait ? "Generate again" : "Generate", () => { painting = true; renderPortrait(); send({ type: "gen_portrait", card: readCard(), extra: portraitWish }); }));
+    box.append(row, wish, file);
+    if (portrait) {
+      box.appendChild(el("div", "note", `Tap ${editing?.id || savedId ? "Update" : "Save"} to put this on the character. It replaces the current picture, and History doesn't keep old ones.`));
+      box.appendChild(armBtn("Remove picture", () => send({ type: "set_portrait", draft: cardDraft, url: "" }), "ghost"));
+    }
+  }
+
+  // ---------- chat review ----------
+  function renderReview() {
+    const box = $("reviewpane");
+    box.textContent = "";
+    box.appendChild(el("h2", "", "Review a real chat"));
+    if (busy && busyKind === "review") {
+      box.append(el("div", "note", reviewStatus || "Working..."), mkBtn("Stop", () => send({ type: "stop" }), "stop"));
+      return;
+    }
+    if (!(editing?.id || savedId)) {
+      box.append(el("div", "note", "First open the character you want to review, then come back here."), mkBtn("Choose a character", () => $("pick").click(), "primary"));
+      return;
+    }
+    if (chats === null) { box.appendChild(el("div", "note", "Looking for chats...")); return; }
+    if (chatsError) box.appendChild(el("div", "note", chatsError));
+    else if (!chats.length) box.appendChild(el("div", "note", "This character has no chats yet."));
+    for (const c of chats) {
+      const b = mkBtn("", () => { chosenChat = c.id; renderReview(); }, "tile");
+      const text = el("div");
+      text.append(el("b", "", `${chosenChat === c.id ? "✓ " : ""}${c.name || "Untitled chat"}`), el("small", "", new Date(c.updated * 1000).toLocaleDateString()));
+      b.appendChild(text);
+      box.appendChild(b);
+    }
+    if (!chats.some((c) => c.id === chosenChat)) return;
+    const pick = (label, options, value) => {
+      const sel = el("select");
+      for (const [v, t] of options) { const o = el("option", "", t); o.value = v; sel.appendChild(o); }
+      sel.value = value;
+      const l = el("label", "f", label); l.appendChild(sel); box.appendChild(l);
+      return sel;
+    };
+    const range = pick("How much of the chat", [["200", "Last 200 messages"], ["1000", "Last 1000 messages"], ["0", "Whole chat"]], "200");
+    const budget = pick("Most the review may read", [["10000", "About 10k tokens"], ["30000", "About 30k tokens"], ["60000", "About 60k tokens"]], "30000");
+    box.appendChild(el("div", "note", "The sampled messages are sent to your quality check model. Your chat is only read, never changed."));
+    box.appendChild(mkBtn("Review this chat", () => {
+      reviewStatus = "Starting...";
+      send({ type: "review_chat", chatId: chosenChat, range: Number(range.value), budget: Number(budget.value), card });
+    }, "primary"));
   }
 
   function downloadV2(c) {
@@ -890,6 +975,10 @@ export function setup(ctx) {
     chk.options[0].textContent = "Same as above";
     chk.value = s.checkConnectionId || "";
     box.appendChild(field("Quality check model (a different one catches more)", chk));
+    const img = el("select"); img.id = "s_img";
+    for (const c of [{ id: "", name: "Default image connection" }, ...(cfg.imageConnections || [])]) { const o = el("option", "", c.name); o.value = c.id; img.appendChild(o); }
+    img.value = s.imageConnectionId || "";
+    box.appendChild(field("Portrait image connection", img));
     const rs = document.createElement("select"); rs.id = "s_reason";
     for (const [v, l] of REASON) rs.appendChild(Object.assign(el("option", "", l), { value: v }));
     rs.value = s.reasoningMode === "inherit" ? "inherit" : s.reasoningMode === "off" ? "off" : s.reasoningEffort;
@@ -962,7 +1051,7 @@ export function setup(ctx) {
     const r = $("s_reason").value;
     const presetsOut = [...root.querySelectorAll("[data-preset]")].map((b) => ({
       id: b.dataset.preset, name: b.querySelector("[data-pn]").value, text: b.querySelector("[data-pt]").value }));
-    return { connectionId: $("s_conn").value || null, checkConnectionId: $("s_check").value || null, temperature: n("s_temp"), maxTokens: n("s_max"),
+    return { connectionId: $("s_conn").value || null, checkConnectionId: $("s_check").value || null, imageConnectionId: $("s_img").value || null, temperature: n("s_temp"), maxTokens: n("s_max"),
       reasoningMode: r === "inherit" ? "inherit" : r === "off" ? "off" : "custom", reasoningEffort: r === "inherit" || r === "off" ? "medium" : r,
       interviewPrompt: $("s_int").value, finalizePrompt: $("s_fin").value, styleNotes: $("s_style").value,
       presets: presetsOut, activePreset,
@@ -1076,6 +1165,11 @@ export function setup(ctx) {
   $("drafts").onclick = () => { renderDrafts(); show("drafts"); send({ type: "list_drafts" }); };
   $("draftsback").onclick = () => show("lib");
   $("draftnew").onclick = () => { errorText = ""; show("chat"); send({ type: "new_draft" }); };
+  $("review").onclick = () => {
+    chats = null; chatsError = ""; chosenChat = null; renderReview(); show("review");
+    const id = editing?.id || savedId;
+    if (id) send({ type: "list_chats", characterId: id });
+  };
   $("pick").onclick = () => { characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
   $("q").addEventListener("input", renderPicker);
   $("pickback").onclick = () => show("lib");
@@ -1096,7 +1190,8 @@ export function setup(ctx) {
     switch (msg?.type) {
       case "state":
         messages = msg.messages || []; card = msg.card || null; editing = msg.editing || null;
-        savedId = msg.savedId || null; drafts = msg.drafts || drafts; currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
+        savedId = msg.savedId || null; drafts = msg.drafts || drafts;
+        if (currentDraft !== portraitFor) { portraitFor = currentDraft; portrait = null; painting = false; send({ type: "get_portrait" }); } currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
         if (typeof msg.busy === "boolean") { busy = msg.busy; busyKind = msg.busyKind || ""; }
         renderChat(); if (screen === "drafts") renderDrafts(); break;
       case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); break;
@@ -1124,7 +1219,7 @@ export function setup(ctx) {
       case "settings_saved": toast("Settings saved."); show("chat"); break;
       case "stage": stage = msg.label; live = { text: "", reasoning: "" }; renderChat(); break;
       case "voices": voices = { draft: msg.draft, list: msg.list || [] }; renderChat(); break;
-      case "report": checking = false; report = { draft: msg.draft, issues: msg.issues || [], error: msg.error, full: true }; renderReport(); break;
+      case "report": checking = false; report = { draft: msg.draft, issues: msg.issues || [], error: msg.error, summary: msg.summary, full: true }; renderReport(); break;
       case "fix_progress": if (fixing) fixing.n = msg.n; renderReport(); break;
       case "fix_done":
         fixing = null; fixedKeys = msg.fixed || [];
@@ -1132,6 +1227,14 @@ export function setup(ctx) {
         renderReport();
         toast(msg.error || `Fixed ${fixedKeys.length} of ${msg.total} fields. Read them over, then tap ${editing?.id || savedId ? "Update" : "Save"}.`, !!msg.error);
         break;
+      case "portrait":
+        if (msg.draft !== currentDraft) break;
+        portrait = msg.url; painting = false; renderPortrait();
+        if (msg.error) toast(msg.error, true);
+        break;
+      case "chats": chats = msg.list || []; chatsError = msg.error || ""; if (screen === "review") renderReview(); break;
+      case "review_status": reviewStatus = msg.text; if (screen === "review") renderReview(); break;
+      case "review_done": reviewStatus = ""; if (screen === "review") renderReview(); if (msg.error) toast(msg.error, true); break;
       case "stress_result": stressRows?.push(msg); renderTest(); break;
       case "stress_done": testBusy = false; renderTest(); if (msg.error) toast(msg.error, true); break;
       case "card": card = msg.card; checking = false; fixedKeys = []; report = { draft: currentDraft, issues: msg.issues || [] }; renderCard(); show("card"); renderChat(); break;
