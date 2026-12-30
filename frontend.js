@@ -140,6 +140,49 @@ input[type=checkbox]{width:auto;margin-top:3px;flex:none}
 .preset{border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .hero.has-img{min-height:340px;background-size:cover;background-position:center top;color:#fff}.hero.has-img .av{display:none}.hero.has-img p,.hero.has-img .total{color:#ffffffd0}.hero.has-img .pills span{background:#0008}
 .portrait{display:flex;flex-direction:column;gap:8px}.portrait .rw button{flex:1}
+
+.refstrip{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:2px 0}
+.rpill{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border-radius:99px;font-size:11.5px;background:var(--tint);border:1px solid color-mix(in srgb,var(--pri) 45%,transparent);color:var(--text)}
+.rpill i{font-style:normal;font-size:10px;color:var(--dim)}
+.rpill.style{background:color-mix(in srgb,#6ba3ea 18%,transparent);border-color:color-mix(in srgb,#6ba3ea 45%,transparent)}
+.rpill.world{background:color-mix(in srgb,#59bf8c 18%,transparent);border-color:color-mix(in srgb,#59bf8c 45%,transparent)}
+.rpill.contrast{background:color-mix(in srgb,#dfb15b 18%,transparent);border-color:color-mix(in srgb,#dfb15b 45%,transparent)}
+.rpill.off{opacity:.48;border-style:dashed}
+.rpill.add{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+.refadd{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.refadd button{padding:8px 6px;font-size:12px;border-style:dashed;min-height:36px}
+.refcard{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.refcard.off{opacity:.62}
+.refhead{display:flex;align-items:center;gap:8px}
+.refhead .rav{width:30px;height:30px;flex:none;border-radius:8px;background:var(--tint);color:var(--pri);display:grid;place-items:center;font:700 15px var(--serif)}
+.refhead .rm{flex:1;min-width:0}
+.refhead .rm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.refhead .rm small{color:var(--dim);font-size:11px}
+.refhead input[type=checkbox]{margin:0}
+.refaspects{display:flex;flex-wrap:wrap;gap:5px}
+.refaspects button{min-height:26px;font-size:11.5px;padding:0 9px;border-radius:7px;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.refaspects button.on{background:var(--tint);border-color:var(--pri);color:var(--text);font-weight:600}
+.reftoggles{display:flex;flex-direction:column;gap:6px}
+.reftoggles label.chk{padding:6px 9px;font-size:12px}
+.refacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.refacts button{min-height:30px;font-size:12px;padding:0 10px}
+.refbudget{padding:10px 12px;border-radius:12px;background:var(--s1);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.refbudget .rowb{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.refbudget .bar{height:6px;border-radius:99px;background:var(--s2);overflow:hidden}
+.refbudget .bar>i{display:block;height:100%;border-radius:99px;background:var(--pri);transition:width .2s}
+.refbudget .bar>i.over{background:var(--danger)}
+.refdrawer{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--s1);display:flex;flex-direction:column;gap:8px}
+.pickchk{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--s1);cursor:pointer}
+.pickchk.dis{opacity:.48;cursor:default}
+.pickchk input[type=checkbox]{margin:0}
+.pickrow{display:flex;gap:10px;align-items:center;text-align:left;padding:7px 10px;width:100%}
+.avimg{width:34px;height:34px;flex:none;border-radius:9px;object-fit:cover;object-position:center top;background:var(--tint);border:1px solid var(--line)}
+.avfb{width:34px;height:34px;flex:none;border-radius:9px;background:var(--tint);color:var(--pri);display:grid;place-items:center;font:700 15px var(--serif);border:1px solid var(--line)}
+.refhead .avimg{width:30px;height:30px;border-radius:8px}
+.rpill .pav{width:18px;height:18px;border-radius:50%;object-fit:cover;object-position:center top;margin-left:-4px;flex:none}
+.slot.has-img{padding:0;overflow:hidden;border-width:1px}
+.slot img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
+.pickname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast{position:absolute;left:12px;right:12px;bottom:76px;padding:10px 13px;border-radius:12px;background:var(--elev);border:1px solid var(--pri);box-shadow:0 8px 28px #0007;font-size:13px;z-index:5}
 .toast.bad{border-color:var(--danger)}
 @media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:"..."}}
@@ -293,7 +336,14 @@ function textAtt(name, text) {
   return { name, kind: "text", text: truncated ? text.slice(0, 60000) : text, truncated };
 }
 
-const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib", "review", "npc"];
+const SCREENS = ["chat", "pick", "set", "card", "drafts", "import", "hist", "test", "lib", "review", "npc", "refs"];
+const REF_ROLES = [
+  ["blend", "Blend / inspire", "Remix vibes & traits into an original character without copying names or lines."],
+  ["style", "Style / format only", "Mirror structure, cadence, and density only. Ignores who the character is."],
+  ["world", "Shared world / cast", "Keep setting, factions, and tone compatible for a distinct person in the same world."],
+  ["contrast", "Contrast / foil", "Deliberately push opposite to highlighted traits for a rival or foil."],
+];
+const REF_ASPECTS = ["looks", "psychology", "voice", "scenario", "structure", "world"];
 
 export function setup(ctx) {
   const host = document.createElement("div");
@@ -319,6 +369,7 @@ export function setup(ctx) {
       <div class="log" id="log"></div>
       <div class="err" id="err" hidden></div>
       <div class="dock">
+        <div class="refstrip" id="refstrip" hidden></div>
         <div class="progress" id="progress" hidden></div>
         <div class="cta"><select id="preset" hidden></select><button class="primary" id="finalize">Plan card</button></div>
         <div class="tray" id="tray" hidden></div>
@@ -326,8 +377,8 @@ export function setup(ctx) {
         <input type="file" id="filein" multiple hidden>
       </div>
     </main>
-    <main id="pickview" hidden><div class="pane"><h2>Revise an existing character</h2><input id="q" placeholder="Search characters..."><div class="list" id="plist"></div></div>
-      <div class="foot"><button id="pickback">Back</button></div></main>
+    <main id="pickview" hidden><div class="pane"><h2 id="picktitle">Revise an existing character</h2><input id="q" placeholder="Search characters..."><div class="list" id="plist"></div></div>
+      <div class="foot"><button id="pickback">Back</button><button class="primary" id="pickgo" hidden>Add selected</button></div></main>
     <main id="draftsview" hidden><div class="pane"><h2>Your drafts</h2><div class="list" id="dlist"></div></div>
       <div class="foot"><button id="draftsback">Back</button><button class="primary" id="draftnew">New draft</button></div></main>
     <main id="importview" hidden><div class="pane"><h2>Import a card</h2>
@@ -347,11 +398,14 @@ export function setup(ctx) {
       ${tile("drafts", "card", "Your drafts", "Pick up where you left off")}
       ${tile("pick", "chat", "Revise a character", "Improve one you already have")}
       ${tile("imp", "plus", "Import a card", "PNG, JSON, .charx or pasted text")}
+      ${tile("refs", "card", "Character references", "Blend, contrast, or borrow style from existing cards")}
       ${tile("npcs", "plus", "NPCs", "Make side characters for the story")}
       ${tile("review", "test", "Review a real chat", "Find where the character drifted and fix the card")}
       ${tile("hist", "lib", "Version history", "Restore an earlier version")}</div></main>
     <main id="reviewview" hidden><div class="pane" id="reviewpane"></div></main>
     <main id="npcview" hidden><div class="pane" id="npcpane"></div></main>
+    <main id="refsview" hidden><div class="pane" id="refspane"></div><input type="file" id="reffile" hidden>
+      <div class="foot"><button id="refsback">Back</button><button class="primary" id="refschat">Back to chat</button></div></main>
     <nav id="nav">${[["chat", "Chat"], ["card", "Card"], ["test", "Test"], ["lib", "Library"]].map(([k, l]) => `<button id="nav_${k}">${ICONS[k]}<span>${l}</span></button>`).join("")}</nav>
   </div>`;
 
@@ -371,9 +425,20 @@ export function setup(ctx) {
       backups = null, presetBlocks = null, presetTimer = 0, testMsgs = [], testBusy = false, testLive = { text: "", reasoning: "" }, tokenTimer = 0;
   const thinkOpen = {}, prevVals = {}, fieldBusy = {};
   const picked = new Set();
+  const refPick = new Set();
+  const refBusy = {};
+  let refs = [], refCap = 4000, refInterviewCap = 1500, refPreview = null, refNoteTimer = 0, refAddOpen = false, refPasteName = "", refPasteText = "", pickMode = "edit";
   let pickedFor = "", voices = null, stage = "", report = null, checking = false, npcs = null, npcTimer = 0, npcIdea = "", npcChat = "", portrait = null, portraitFor = "", portraitWish = "", painting = false, chats = null, chatsError = "", chosenChat = null, reviewStatus = "", fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
   const mkBtn = (label, fn, cls) => { const b = el("button", cls || "", label); b.onclick = fn; return b; };
+  function avatarEl(name, url, cls = "avimg", fbCls = "avfb") {
+    const ch = (name || "?").trim().charAt(0).toUpperCase() || "?";
+    if (!url) return el("span", fbCls, ch);
+    const im = document.createElement("img");
+    im.className = cls; im.src = url; im.alt = ""; im.loading = "lazy"; im.decoding = "async";
+    im.onerror = () => { if (fbCls) im.replaceWith(el("span", fbCls, ch)); else im.remove(); };
+    return im;
+  }
   const send = (m) => ctx.sendToBackend(m);
 
   function toast(text, bad) {
@@ -442,6 +507,7 @@ export function setup(ctx) {
     const prev = log.scrollTop;
     log.textContent = "";
     const typing = busy && ["reply", "finalize", "voices"].includes(busyKind);
+    renderRefStrip();
     if (!messages.length && !typing) {
       const h = el("div", "hint");
       h.appendChild(el("div", "blank", editing ? editing.name.charAt(0).toUpperCase() : "?"));
@@ -453,6 +519,7 @@ export function setup(ctx) {
       for (const t of editing ? ["Suggest what to improve", "Make the first message stronger", "Give the personality more depth"]
         : ["A rival who secretly respects me", "A grumpy innkeeper with a hidden past", "Surprise me with three concepts"])
         starters.appendChild(mkBtn(t, () => prefill(t)));
+      if (!refs.length) starters.appendChild(mkBtn("Start from character references...", () => openRefs()));
       h.appendChild(starters);
       log.appendChild(h);
     }
@@ -559,7 +626,16 @@ export function setup(ctx) {
     const name = card?.name || editing?.name || "";
     const decided = done ? PARTS.filter((p) => done.includes(p.toLowerCase())).length : 0;
     $("hname").textContent = name || "New character";
-    $("slot").textContent = name ? name.charAt(0).toUpperCase() : "?";
+    const slotPic = portrait || editing?.avatar || "";
+    const slotEl = $("slot");
+    slotEl.classList.toggle("has-img", !!slotPic);
+    if (slotPic) {
+      slotEl.textContent = "";
+      const si = document.createElement("img");
+      si.src = slotPic; si.alt = ""; si.loading = "lazy";
+      si.onerror = () => { slotEl.classList.remove("has-img"); slotEl.textContent = name ? name.charAt(0).toUpperCase() : "?"; };
+      slotEl.appendChild(si);
+    } else slotEl.textContent = name ? name.charAt(0).toUpperCase() : "?";
     $("slot").style.setProperty("--fill", `${card ? 100 : Math.round((decided / PARTS.length) * 100)}%`);
     $("hsub").textContent = editing ? (editing.imported ? "Imported card" : "Revising") : card ? "Card ready" : decided ? `${decided} of ${PARTS.length} parts decided` : "Draft";
     $("nav_card").classList.toggle("has", !!card);
@@ -763,8 +839,9 @@ export function setup(ctx) {
   function renderPortrait() {
     const box = $("portraitbox"), hero = $("hero");
     if (!box || !hero) return;
-    hero.classList.toggle("has-img", !!portrait);
-    hero.style.backgroundImage = portrait ? `linear-gradient(transparent 45%, #000d), url("${portrait}")` : "";
+    const heroPic = portrait || editing?.avatar || "";
+    hero.classList.toggle("has-img", !!heroPic);
+    hero.style.backgroundImage = heroPic ? `linear-gradient(transparent 45%, #000d), url("${heroPic}")` : "";
     box.textContent = "";
     if (painting) {
       box.append(el("div", "note dots", "Painting the portrait"), mkBtn("Stop", () => send({ type: "stop" }), "stop"));
@@ -897,6 +974,213 @@ export function setup(ctx) {
     if (unsaved) box.appendChild(mkBtn(`Save ${unsaved} to lorebook`, () => { clearTimeout(npcTimer); send({ type: "save_npcs", draft, list: npcs }); }, "primary"));
   }
 
+  // ---------- character references ----------
+  function renderRefStrip() {
+    const strip = $("refstrip");
+    if (!strip) return;
+    strip.textContent = "";
+    strip.hidden = !refs.length;
+    if (!refs.length) return;
+    for (const r of refs) {
+      const b = mkBtn("", openRefs, `rpill ${r.role}${r.enabled ? "" : " off"}`);
+      if (r.avatar) b.appendChild(avatarEl(r.name, r.avatar, "pav", ""));
+      b.append(el("span", "", r.name), el("i", "", r.useDna && r.hasDna ? "dna" : r.role));
+      strip.appendChild(b);
+    }
+    if (refs.length < 5) strip.appendChild(mkBtn("+ Ref", openRefs, "rpill add"));
+  }
+
+  function openRefs() {
+    refAddOpen = false;
+    renderRefs();
+    show("refs");
+    send({ type: "preview_refs" });
+  }
+
+  async function importRefFile(file) {
+    try {
+      const buf = await file.arrayBuffer();
+      const u = new Uint8Array(buf);
+      if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) {
+        const r = await pngCardJson(buf);
+        if (r.error) { toast(r.error, true); return; }
+        send({ type: "add_ref", source: { kind: "file", fileName: file.name, card: unwrapCard(r.json) } });
+      } else if (u[0] === 0x50 && u[1] === 0x4b) {
+        const entry = await zipEntry(buf, "card.json");
+        if (!entry) { toast("This archive has no card.json inside.", true); return; }
+        send({ type: "add_ref", source: { kind: "file", fileName: file.name, card: unwrapCard(JSON.parse(new TextDecoder().decode(entry))) } });
+      } else {
+        const text = new TextDecoder().decode(u);
+        if (text.slice(0, 2000).includes("\u0000")) { toast("Use a PNG card, JSON card, .charx file, or text file.", true); return; }
+        let j = null;
+        if (text.trim().startsWith("{")) { try { j = JSON.parse(text); } catch {} }
+        if (j) send({ type: "add_ref", source: { kind: "file", fileName: file.name, card: unwrapCard(j) } });
+        else send({ type: "add_ref", source: { kind: "text", name: file.name.replace(/\.[^.]+$/, ""), text } });
+      }
+    } catch (err) { toast(`Could not read the file: ${err.message}`, true); }
+    $("reffile").value = "";
+  }
+
+  function renderRefs() {
+    const box = $("refspane");
+    if (!box) return;
+    const act = root.activeElement;
+    const keepNote = act?.dataset?.refnote ? { id: act.dataset.refnote, val: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
+    box.textContent = "";
+    box.appendChild(el("h2", "", "Character references"));
+    box.appendChild(el("div", "note", "Pin up to 5 characters to guide this draft. Snapshots stay attached independently of chat messages and are never injected into Test chat."));
+
+    const addBar = el("div", "refadd");
+    const bLib = mkBtn("+ Library", () => {
+      pickMode = "ref"; refPick.clear(); characters = null; $("q").value = "";
+      $("picktitle").textContent = "Add character references";
+      $("pickgo").hidden = false; $("pickgo").textContent = "Add selected";
+      $("pickgo").disabled = true;
+      renderPicker(); show("pick"); send({ type: "list_characters" });
+    });
+    const bFile = mkBtn("+ Card file", () => $("reffile").click());
+    const bDraft = mkBtn("+ Draft / text", () => { refAddOpen = !refAddOpen; renderRefs(); });
+    if (refs.length >= 5) { bLib.disabled = bFile.disabled = bDraft.disabled = true; }
+    addBar.append(bLib, bFile, bDraft);
+    box.appendChild(addBar);
+
+    if (refAddOpen && refs.length < 5) {
+      const dr = el("div", "refdrawer");
+      const otherDrafts = drafts.filter((d) => d.id !== currentDraft && !refs.some((r) => r.source?.kind === "draft" && r.source?.id === d.id));
+      if (otherDrafts.length) {
+        dr.appendChild(el("div", "note", "From another draft (must already have a card):"));
+        for (const d of otherDrafts.slice(0, 8)) {
+          dr.appendChild(mkBtn(d.title || "Draft", () => {
+            send({ type: "add_ref", source: { kind: "draft", id: d.id, name: d.title } });
+            refAddOpen = false;
+          }, "mini"));
+        }
+      }
+      dr.appendChild(el("div", "note", "Or paste character notes / bio:"));
+      const nm = document.createElement("input"); nm.placeholder = "Reference name (e.g. Old concept)"; nm.value = refPasteName;
+      nm.oninput = () => { refPasteName = nm.value; };
+      const ta = document.createElement("textarea"); ta.rows = 4; ta.placeholder = "Paste appearance, personality, voice notes..."; ta.value = refPasteText;
+      ta.oninput = () => { refPasteText = ta.value; };
+      dr.append(nm, ta, mkBtn("Add pasted reference", () => {
+        if (!ta.value.trim()) { toast("Paste some text first.", true); return; }
+        send({ type: "add_ref", source: { kind: "text", name: nm.value.trim() || "Pasted reference", text: ta.value } });
+        refPasteName = ""; refPasteText = ""; refAddOpen = false;
+      }, "primary"));
+      box.appendChild(dr);
+    }
+
+    if (!refs.length) {
+      box.appendChild(el("div", "note", "No references yet. Add one from your Lumiverse library, upload a card file, or paste notes."));
+      return;
+    }
+
+    for (const r of refs) {
+      const cardEl = el("div", "refcard" + (r.enabled ? "" : " off"));
+      const head = el("div", "refhead");
+      const av = avatarEl(r.name, r.avatar, "avimg", "rav");
+      const meta = el("div", "rm");
+      const srcLabel = r.source?.kind === "library" ? "Library" : r.source?.kind === "draft" ? "Draft" : r.source?.kind === "text" ? "Pasted" : "File";
+      const tok = refPreview?.draft === currentDraft && r.id in (refPreview.perRef || {}) ? refPreview.perRef[r.id] : r.tokens;
+      meta.append(el("b", "", r.name), el("small", "", `${srcLabel} · ~${tok || 0} tok${r.useDna && r.hasDna ? " · DNA" : ""}`));
+      const en = document.createElement("input"); en.type = "checkbox"; en.checked = r.enabled !== false;
+      en.title = "Enable or pause this reference";
+      en.setAttribute("aria-label", `Use ${r.name}`);
+      en.onchange = () => send({ type: "update_ref", id: r.id, patch: { enabled: en.checked } });
+      head.append(av, meta, en);
+      cardEl.appendChild(head);
+
+      const roleSel = document.createElement("select");
+      for (const [val, label] of REF_ROLES) roleSel.appendChild(Object.assign(el("option", "", label), { value: val }));
+      roleSel.value = r.role || "blend";
+      roleSel.onchange = () => send({ type: "update_ref", id: r.id, patch: { role: roleSel.value } });
+      const roleInfo = REF_ROLES.find((x) => x[0] === r.role)?.[2] || "";
+      cardEl.append(field("How to use it", roleSel), el("div", "note", roleInfo));
+
+      const aspRow = el("div", "refaspects");
+      for (const a of REF_ASPECTS) {
+        const active = (r.aspects || []).includes(a);
+        const ab = mkBtn(a, () => {
+          const next = active ? r.aspects.filter((x) => x !== a) : [...(r.aspects || []), a];
+          send({ type: "update_ref", id: r.id, patch: { aspects: next } });
+        }, active ? "on" : "");
+        ab.setAttribute("aria-pressed", String(active));
+        aspRow.appendChild(ab);
+      }
+      cardEl.appendChild(aspRow);
+
+      const toggles = el("div", "reftoggles");
+      const loreLbl = el("label", "chk");
+      const loreCb = document.createElement("input"); loreCb.type = "checkbox"; loreCb.checked = !!r.includeLorebook;
+      loreCb.disabled = !r.loreCount && !r.includeLorebook;
+      loreCb.onchange = () => send({ type: "update_ref", id: r.id, patch: { includeLorebook: loreCb.checked } });
+      const loreTxt = el("div", "ct");
+      loreTxt.append(el("span", "", `Include lorebook (${r.loreCount || 0} entries)`),
+        el("small", "", r.loreCount ? (r.role === "world" ? "Recommended for shared-world refs." : "Off by default to save tokens.") : "No attached or embedded lorebook entries found."));
+      loreLbl.append(loreCb, loreTxt);
+      toggles.appendChild(loreLbl);
+
+      if (r.hasDna) {
+        const dnaLbl = el("label", "chk");
+        const dnaCb = document.createElement("input"); dnaCb.type = "checkbox"; dnaCb.checked = !!r.useDna;
+        dnaCb.onchange = () => send({ type: "update_ref", id: r.id, patch: { useDna: dnaCb.checked } });
+        const dnaTxt = el("div", "ct");
+        dnaTxt.append(el("span", "", "Use distilled DNA summary"),
+          el("small", "", "Compact ~200-token digest instead of raw aspect slices."));
+        dnaLbl.append(dnaCb, dnaTxt);
+        toggles.appendChild(dnaLbl);
+      }
+      cardEl.appendChild(toggles);
+
+      const noteIn = document.createElement("input");
+      noteIn.dataset.refnote = r.id;
+      noteIn.placeholder = "Note: what to borrow or avoid...";
+      noteIn.value = keepNote?.id === r.id ? keepNote.val : (r.note || "");
+      noteIn.oninput = () => {
+        clearTimeout(refNoteTimer);
+        refNoteTimer = setTimeout(() => send({ type: "update_ref", id: r.id, patch: { note: noteIn.value } }), 450);
+      };
+      cardEl.appendChild(noteIn);
+
+      const acts = el("div", "refacts");
+      const distBusy = !!refBusy[r.id];
+      const distBtn = mkBtn(distBusy ? "Distilling..." : (r.hasDna ? "Re-distill DNA" : "Distill DNA"), () => {
+        if (distBusy) return;
+        send({ type: "distill_ref", id: r.id });
+      });
+      distBtn.disabled = distBusy || (busy && busyKind !== "ref");
+      acts.appendChild(distBtn);
+      if (distBusy) acts.appendChild(mkBtn("Stop", () => send({ type: "stop" }), "stop"));
+      if (r.source?.kind === "library" || r.source?.kind === "draft") {
+        acts.appendChild(mkBtn("Refresh", () => send({ type: "refresh_ref", id: r.id })));
+      }
+      acts.appendChild(armBtn("Remove", () => send({ type: "remove_ref", id: r.id }), "ghost"));
+      cardEl.appendChild(acts);
+      box.appendChild(cardEl);
+    }
+
+    const total = refPreview?.draft === currentDraft
+      ? refPreview.total
+      : refs.filter((r) => r.enabled).reduce((n, r) => n + (r.tokens || 0), 0);
+    const cap = refPreview?.cap || refCap;
+    const pct = Math.min(100, Math.round((total / Math.max(1, cap)) * 100));
+    const bud = el("div", "refbudget");
+    const rowb = el("div", "rowb");
+    rowb.append(el("span", "", "Active reference budget"), el("b", "", `${refPreview?.approximate ? "~" : ""}${total} / ${cap} tok`));
+    const bar = el("div", "bar");
+    const fill = document.createElement("i");
+    fill.style.width = pct + "%";
+    if (total > cap) fill.className = "over";
+    bar.appendChild(fill);
+    bud.append(rowb, bar, el("div", "note", total > cap
+      ? `Over the ~${cap} token cap — raw slices will be trimmed automatically. Distill DNA or untick aspects to keep full fidelity.`
+      : `Chat turns cap raw references at ~${refInterviewCap} tokens; Plan and Finalize get up to ~${cap} tokens.`));
+    box.appendChild(bud);
+    if (keepNote) {
+      const restored = box.querySelector(`[data-refnote="${keepNote.id}"]`);
+      if (restored) { restored.focus(); try { restored.setSelectionRange(keepNote.s, keepNote.e); } catch {} }
+    }
+  }
+
   function downloadV2(c) {
     const { lorebook, ...rest } = c;
     const data = { ...rest, extensions: {}, character_version: "1.0", creator: "" };
@@ -923,9 +1207,28 @@ export function setup(ctx) {
     const q = $("q").value.trim().toLowerCase();
     const shown = characters.filter((c) => c.name.toLowerCase().includes(q));
     if (!shown.length) list.appendChild(el("div", "note", characters.length ? "No matches." : "No characters found."));
+    if (pickMode === "ref") {
+      const room = Math.max(0, 5 - refs.length);
+      for (const c of shown.slice(0, 200)) {
+        const have = refs.some((r) => r.source?.kind === "library" && r.source?.id === c.id);
+        const row = el("label", "pickchk" + (have ? " dis" : ""));
+        const cb = document.createElement("input"); cb.type = "checkbox";
+        cb.checked = have || refPick.has(c.id);
+        cb.disabled = have || (!cb.checked && refPick.size >= room);
+        cb.onchange = () => {
+          if (cb.checked) refPick.add(c.id); else refPick.delete(c.id);
+          $("pickgo").textContent = refPick.size ? `Add ${refPick.size} selected` : "Add selected";
+          $("pickgo").disabled = !refPick.size;
+          renderPicker();
+        };
+        row.append(cb, avatarEl(c.name, c.avatar), el("span", "pickname", c.name + (have ? " (attached)" : "")));
+        list.appendChild(row);
+      }
+      return;
+    }
     for (const c of shown.slice(0, 200)) {
-      const b = mkBtn(c.name, () => { send({ type: "edit_character", id: c.id }); show("chat"); });
-      b.style.textAlign = "left"; b.style.padding = "10px 12px";
+      const b = mkBtn("", () => { send({ type: "edit_character", id: c.id }); show("chat"); }, "pickrow");
+      b.append(avatarEl(c.name, c.avatar), el("span", "pickname", c.name));
       list.appendChild(b);
     }
   }
@@ -1243,9 +1546,18 @@ export function setup(ctx) {
     if (id) send({ type: "list_chats", characterId: id });
   };
   $("npcs").onclick = openNpcs;
-  $("pick").onclick = () => { characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
+  $("refs").onclick = openRefs;
+  $("refsback").onclick = () => show("lib");
+  $("refschat").onclick = () => show("chat");
+  $("reffile").onchange = () => { const f = $("reffile").files[0]; if (f) importRefFile(f); };
+  $("pick").onclick = () => { pickMode = "edit"; $("picktitle").textContent = "Revise an existing character"; $("pickgo").hidden = true; characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
   $("q").addEventListener("input", renderPicker);
-  $("pickback").onclick = () => show("lib");
+  $("pickback").onclick = () => show(pickMode === "ref" ? "refs" : "lib");
+  $("pickgo").onclick = () => {
+    if (!refPick.size) return;
+    send({ type: "add_ref", items: [...refPick].map((id) => ({ source: { kind: "library", id } })) });
+    refPick.clear(); pickMode = "edit"; openRefs();
+  };
   $("imp").onclick = () => show("import");
   $("impback").onclick = () => show("lib");
   $("file").onchange = () => { const f = $("file").files[0]; if (f) importFile(f); };
@@ -1263,11 +1575,13 @@ export function setup(ctx) {
     switch (msg?.type) {
       case "state":
         messages = msg.messages || []; card = msg.card || null; editing = msg.editing || null;
-        savedId = msg.savedId || null; drafts = msg.drafts || drafts;
+        savedId = msg.savedId || null; drafts = msg.drafts || drafts; refs = msg.refs || []; refCap = msg.refCap || refCap; refInterviewCap = msg.refInterviewCap || refInterviewCap;
         if (currentDraft !== portraitFor) { portraitFor = currentDraft; portrait = null; painting = false; send({ type: "get_portrait" }); } currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
         if (typeof msg.busy === "boolean") { busy = msg.busy; busyKind = msg.busyKind || ""; }
-        renderChat(); if (screen === "drafts") renderDrafts(); break;
-      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); if (screen === "npc" && busy && busyKind === "npcs") renderNpcs(); break;
+        renderChat(); if (screen === "drafts") renderDrafts(); if (screen === "refs") renderRefs(); break;
+      case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); if (screen === "npc" && busy && busyKind === "npcs") renderNpcs(); if (screen === "refs") renderRefs(); break;
+      case "refs_preview": refPreview = msg; if (screen === "refs") renderRefs(); break;
+      case "ref_busy": refBusy[msg.id] = !!msg.value; if (screen === "refs") renderRefs(); break;
       case "preset_blocks": renderPresetBlocks(msg); break;
       case "preset_preview": {
         const info = $("s_pinfo");
@@ -1375,7 +1689,10 @@ export function setup(ctx) {
         const b = el("button", "", "Improve with Card Forge");
         b.style.cssText = "padding:9px 12px;border-radius:10px;cursor:pointer;border:1px solid var(--lumiverse-primary);background:var(--lumiverse-primary);color:var(--lumiverse-primary-contrast,#fff);font-weight:600";
         b.onclick = () => { send({ type: "edit_character", id: st.characterId }); show("chat"); tab.activate(); };
-        w.appendChild(b); edTab.root.appendChild(w);
+        const rb = el("button", "", "Use as reference");
+        rb.style.cssText = "padding:9px 12px;border-radius:10px;cursor:pointer;border:1px solid var(--lumiverse-border,#555);background:transparent;color:var(--lumiverse-text);font-weight:600";
+        rb.onclick = () => { send({ type: "add_ref", source: { kind: "library", id: st.characterId } }); openRefs(); tab.activate(); };
+        w.append(b, rb); edTab.root.appendChild(w);
       };
       offEd = ctx.ui.characterEditor.onChange(drawEd);
       drawEd();
