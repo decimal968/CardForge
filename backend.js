@@ -204,7 +204,7 @@ async function deleteDraft(id, userId) {
 const blankSettings = () => ({
   connectionId: null, checkConnectionId: null, imageConnectionId: null, interviewPrompt: "", finalizePrompt: "", styleNotes: "", temperature: null, maxTokens: null,
   reasoningMode: "inherit", reasoningEffort: "medium", presets: [], activePreset: "",
-  presetId: "", presetBlockIds: null,
+  presetId: "", presetBlockIds: null, theme: "auto",
 });
 async function loadSettings(userId) {
   if (settingsCache.has(userId)) return settingsCache.get(userId);
@@ -217,7 +217,7 @@ async function loadSettings(userId) {
 function sanitizeSettings(x) {
   x = x && typeof x === "object" ? x : {};
   const clean = (v, def) => (str(v).trim() === def.trim() ? "" : str(v));
-  const modes = ["inherit", "off", "custom"], efforts = ["auto", "low", "medium", "high", "max"];
+  const modes = ["inherit", "off", "custom"], efforts = ["auto", "low", "medium", "high", "max"], themes = ["auto", "midnight", "paper", "nocturne", "forest", "amber", "velvet"];
   return {
     connectionId: str(x.connectionId) || null,
     checkConnectionId: str(x.checkConnectionId) || null,
@@ -235,6 +235,7 @@ function sanitizeSettings(x) {
     activePreset: str(x.activePreset),
     presetId: str(x.presetId),
     presetBlockIds: Array.isArray(x.presetBlockIds) ? x.presetBlockIds.map(str).filter(Boolean) : null,
+    theme: themes.includes(x.theme) ? x.theme : "auto",
   };
 }
 async function pushSettings(userId) {
@@ -1154,7 +1155,7 @@ async function pushState(userId) {
     type: "state", messages: view(d), card: d.card, savedId: d.savedId || null,
     editing: d.editing ? { id: d.editing.id || null, name: d.editing.name, imported: !d.editing.id, avatar: str(d.editing.avatar) || (d.editing.id ? `/api/v1/characters/${encodeURIComponent(d.editing.id)}/avatar?size=lg` : "") } : null,
     drafts: index.items, currentDraft: d._id, refs: refMetaList(d), refCap: Math.ceil(REF_CAP / 4), refInterviewCap: Math.ceil(REF_INTERVIEW_CAP / 4),
-    presets: [...BUILTIN_PRESETS, ...(s.presets || [])].map((p) => ({ id: p.id, name: p.name })), activePreset: s.activePreset || "",
+    presets: [...BUILTIN_PRESETS, ...(s.presets || [])].map((p) => ({ id: p.id, name: p.name })), activePreset: s.activePreset || "", theme: s.theme || "auto",
     busy: busy.has(userId), busyKind: busy.has(userId) ? kinds.get(userId) || "" : "",
   }, userId);
 }
@@ -2135,7 +2136,7 @@ spindle.onFrontendMessage(async (raw, userId) => {
         settingsCache.set(userId, s);
         try { await spindle.userStorage.setJson(SETTINGS_PATH, s, { userId }); }
         catch (err) { log("warn", `settings save failed: ${err.message}`); }
-        send({ type: "settings_saved" }, userId);
+        send({ type: "settings_saved", theme: s.theme || "auto" }, userId);
         return;
       }
       case "send": await handleSend(raw.content, raw.attachmentIds, userId); return;
