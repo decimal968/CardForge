@@ -1,4 +1,4 @@
-// Card Forge frontend (v0.10). Plain ESM, no build step.
+// Card Forge frontend. Plain ESM, no build step.
 // Lives in a Lumiverse sidebar tab (floating panel fallback). Styled with Lumiverse theme variables.
 
 const ICON = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l1-4 8-8 3 3-8 8z"/><path d="M11 6l3 3"/><path d="M15 14v4M13 16h4"/></svg>';
@@ -173,6 +173,10 @@ input[type=checkbox]{width:auto;margin-top:3px;flex:none}
 .refbudget .bar>i.over{background:var(--danger)}
 .refdrawer{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--s1);display:flex;flex-direction:column;gap:8px}
 .pickchk{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--s1);cursor:pointer}
+.refdna{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:10px;background:var(--s2);border:1px solid var(--line)}
+.refdna textarea{font-size:12.5px;line-height:1.45;min-height:92px}
+.pickrole{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.pickrole select{flex:1;padding:6px 10px;font-size:12.5px}
 .pickchk.dis{opacity:.48;cursor:default}
 .pickchk input[type=checkbox]{margin:0}
 .pickrow{display:flex;gap:10px;align-items:center;text-align:left;padding:7px 10px;width:100%}
@@ -377,7 +381,7 @@ export function setup(ctx) {
         <input type="file" id="filein" multiple hidden>
       </div>
     </main>
-    <main id="pickview" hidden><div class="pane"><h2 id="picktitle">Revise an existing character</h2><input id="q" placeholder="Search characters..."><div class="list" id="plist"></div></div>
+    <main id="pickview" hidden><div class="pane"><h2 id="picktitle">Revise an existing character</h2><input id="q" placeholder="Search characters..."><div class="pickrole" id="pickrolebox" hidden><span>Role:</span><select id="pickrole">${REF_ROLES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></div><div class="list" id="plist"></div></div>
       <div class="foot"><button id="pickback">Back</button><button class="primary" id="pickgo" hidden>Add selected</button></div></main>
     <main id="draftsview" hidden><div class="pane"><h2>Your drafts</h2><div class="list" id="dlist"></div></div>
       <div class="foot"><button id="draftsback">Back</button><button class="primary" id="draftnew">New draft</button></div></main>
@@ -427,6 +431,7 @@ export function setup(ctx) {
   const picked = new Set();
   const refPick = new Set();
   const refBusy = {};
+  const refDna = {}; // `${draft}:${refId}` -> { open, loaded, loading, text, dnaAt }
   let refs = [], refCap = 4000, refInterviewCap = 1500, refPreview = null, refNoteTimer = 0, refAddOpen = false, refPasteName = "", refPasteText = "", pickMode = "edit";
   let pickedFor = "", voices = null, stage = "", report = null, checking = false, npcs = null, npcTimer = 0, npcIdea = "", npcChat = "", portrait = null, portraitFor = "", portraitWish = "", painting = false, chats = null, chatsError = "", chosenChat = null, reviewStatus = "", fixing = null, fixedKeys = [], stressRows = null, savedId = null, cardDirty = false, cardDraft = "", syncTimer = 0, activeTab = "Basics";
 
@@ -862,6 +867,8 @@ export function setup(ctx) {
     if (portrait) {
       box.appendChild(el("div", "note", `Tap ${editing?.id || savedId ? "Update" : "Save"} to put this on the character. It replaces the current picture, and History doesn't keep old ones.`));
       box.appendChild(armBtn("Remove picture", () => send({ type: "set_portrait", draft: cardDraft, url: "" }), "ghost"));
+    } else if (editing?.avatar) {
+      box.appendChild(el("div", "note", "Showing current library avatar. Upload or generate a picture to replace it."));
     }
   }
 
@@ -1004,7 +1011,9 @@ export function setup(ctx) {
       if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) {
         const r = await pngCardJson(buf);
         if (r.error) { toast(r.error, true); return; }
-        send({ type: "add_ref", source: { kind: "file", fileName: file.name, card: unwrapCard(r.json) } });
+        let avatar = "";
+        try { avatar = await imageToJpeg(file, 120, 0.6); } catch {}
+        send({ type: "add_ref", source: { kind: "file", fileName: file.name, card: unwrapCard(r.json), avatar } });
       } else if (u[0] === 0x50 && u[1] === 0x4b) {
         const entry = await zipEntry(buf, "card.json");
         if (!entry) { toast("This archive has no card.json inside.", true); return; }
@@ -1026,6 +1035,7 @@ export function setup(ctx) {
     if (!box) return;
     const act = root.activeElement;
     const keepNote = act?.dataset?.refnote ? { id: act.dataset.refnote, val: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
+    const keepDna = act?.dataset?.refdna ? { id: act.dataset.refdna, val: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
     box.textContent = "";
     box.appendChild(el("h2", "", "Character references"));
     box.appendChild(el("div", "note", "Pin up to 5 characters to guide this draft. Snapshots stay attached independently of chat messages and are never injected into Test chat."));
@@ -1034,6 +1044,7 @@ export function setup(ctx) {
     const bLib = mkBtn("+ Library", () => {
       pickMode = "ref"; refPick.clear(); characters = null; $("q").value = "";
       $("picktitle").textContent = "Add character references";
+      $("pickrolebox").hidden = false;
       $("pickgo").hidden = false; $("pickgo").textContent = "Add selected";
       $("pickgo").disabled = true;
       renderPicker(); show("pick"); send({ type: "list_characters" });
@@ -1119,6 +1130,8 @@ export function setup(ctx) {
       loreLbl.append(loreCb, loreTxt);
       toggles.appendChild(loreLbl);
 
+      const dnaKey = `${currentDraft}:${r.id}`;
+      const dnaSt = refDna[dnaKey];
       if (r.hasDna) {
         const dnaLbl = el("label", "chk");
         const dnaCb = document.createElement("input"); dnaCb.type = "checkbox"; dnaCb.checked = !!r.useDna;
@@ -1130,6 +1143,26 @@ export function setup(ctx) {
         toggles.appendChild(dnaLbl);
       }
       cardEl.appendChild(toggles);
+
+      if (r.hasDna && dnaSt?.open) {
+        const dbox = el("div", "refdna");
+        if (dnaSt.loading && !dnaSt.loaded) {
+          dbox.appendChild(el("div", "note", "Loading DNA..."));
+        } else {
+          const ta = document.createElement("textarea");
+          ta.rows = 6;
+          ta.dataset.refdna = r.id;
+          ta.placeholder = "Distilled DNA summary...";
+          ta.value = keepDna?.id === r.id ? keepDna.val : (dnaSt.text || "");
+          ta.oninput = () => { dnaSt.text = ta.value; };
+          const rowd = el("div", "refacts");
+          const saveDna = mkBtn("Save DNA", () => send({ type: "save_ref_dna", id: r.id, dna: ta.value }), "primary");
+          saveDna.disabled = !!refBusy[r.id];
+          rowd.append(saveDna, mkBtn("Close", () => { dnaSt.open = false; renderRefs(); }, "ghost"));
+          dbox.append(ta, rowd);
+        }
+        cardEl.appendChild(dbox);
+      }
 
       const noteIn = document.createElement("input");
       noteIn.dataset.refnote = r.id;
@@ -1150,10 +1183,26 @@ export function setup(ctx) {
       distBtn.disabled = distBusy || (busy && busyKind !== "ref");
       acts.appendChild(distBtn);
       if (distBusy) acts.appendChild(mkBtn("Stop", () => send({ type: "stop" }), "stop"));
-      if (r.source?.kind === "library" || r.source?.kind === "draft") {
-        acts.appendChild(mkBtn("Refresh", () => send({ type: "refresh_ref", id: r.id })));
+      if (r.hasDna) {
+        const viewBtn = mkBtn(dnaSt?.open ? "Hide DNA" : "View / edit DNA", () => {
+          const cur = refDna[dnaKey] || (refDna[dnaKey] = { open: false, loaded: false, loading: false, text: "", dnaAt: null });
+          cur.open = !cur.open;
+          if (cur.open && !cur.loaded && !cur.loading) {
+            cur.loading = true;
+            send({ type: "get_ref_dna", id: r.id });
+          }
+          renderRefs();
+        });
+        acts.appendChild(viewBtn);
       }
-      acts.appendChild(armBtn("Remove", () => send({ type: "remove_ref", id: r.id }), "ghost"));
+      if (r.source?.kind === "library" || r.source?.kind === "draft") {
+        const refBtn = mkBtn("Refresh", () => send({ type: "refresh_ref", id: r.id }));
+        refBtn.disabled = distBusy;
+        acts.appendChild(refBtn);
+      }
+      const remBtn = armBtn("Remove", () => send({ type: "remove_ref", id: r.id }), "ghost");
+      remBtn.disabled = distBusy;
+      acts.appendChild(remBtn);
       cardEl.appendChild(acts);
       box.appendChild(cardEl);
     }
@@ -1178,6 +1227,9 @@ export function setup(ctx) {
     if (keepNote) {
       const restored = box.querySelector(`[data-refnote="${keepNote.id}"]`);
       if (restored) { restored.focus(); try { restored.setSelectionRange(keepNote.s, keepNote.e); } catch {} }
+    } else if (keepDna) {
+      const restored = box.querySelector(`[data-refdna="${keepDna.id}"]`);
+      if (restored) { restored.focus(); try { restored.setSelectionRange(keepDna.s, keepDna.e); } catch {} }
     }
   }
 
@@ -1224,6 +1276,7 @@ export function setup(ctx) {
         row.append(cb, avatarEl(c.name, c.avatar), el("span", "pickname", c.name + (have ? " (attached)" : "")));
         list.appendChild(row);
       }
+      if (shown.length > 200) list.appendChild(el("div", "note", `Showing first 200 of ${shown.length} characters — type to filter.`));
       return;
     }
     for (const c of shown.slice(0, 200)) {
@@ -1231,6 +1284,7 @@ export function setup(ctx) {
       b.append(avatarEl(c.name, c.avatar), el("span", "pickname", c.name));
       list.appendChild(b);
     }
+    if (shown.length > 200) list.appendChild(el("div", "note", `Showing first 200 of ${shown.length} characters — type to filter.`));
   }
   function renderDrafts() {
     const list = $("dlist");
@@ -1550,13 +1604,14 @@ export function setup(ctx) {
   $("refsback").onclick = () => show("lib");
   $("refschat").onclick = () => show("chat");
   $("reffile").onchange = () => { const f = $("reffile").files[0]; if (f) importRefFile(f); };
-  $("pick").onclick = () => { pickMode = "edit"; $("picktitle").textContent = "Revise an existing character"; $("pickgo").hidden = true; characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
+  $("pick").onclick = () => { pickMode = "edit"; $("picktitle").textContent = "Revise an existing character"; $("pickrolebox").hidden = true; $("pickgo").hidden = true; characters = null; $("q").value = ""; renderPicker(); show("pick"); send({ type: "list_characters" }); };
   $("q").addEventListener("input", renderPicker);
   $("pickback").onclick = () => show(pickMode === "ref" ? "refs" : "lib");
   $("pickgo").onclick = () => {
     if (!refPick.size) return;
-    send({ type: "add_ref", items: [...refPick].map((id) => ({ source: { kind: "library", id } })) });
-    refPick.clear(); pickMode = "edit"; openRefs();
+    const role = $("pickrole")?.value || "blend";
+    send({ type: "add_ref", items: [...refPick].map((id) => ({ source: { kind: "library", id }, role })) });
+    refPick.clear(); pickMode = "edit"; $("pickrolebox").hidden = true; openRefs();
   };
   $("imp").onclick = () => show("import");
   $("impback").onclick = () => show("lib");
@@ -1576,12 +1631,21 @@ export function setup(ctx) {
       case "state":
         messages = msg.messages || []; card = msg.card || null; editing = msg.editing || null;
         savedId = msg.savedId || null; drafts = msg.drafts || drafts; refs = msg.refs || []; refCap = msg.refCap || refCap; refInterviewCap = msg.refInterviewCap || refInterviewCap;
-        if (currentDraft !== portraitFor) { portraitFor = currentDraft; portrait = null; painting = false; send({ type: "get_portrait" }); } currentDraft = msg.currentDraft || currentDraft; presets = msg.presets || []; activePreset = msg.activePreset || "";
+        currentDraft = msg.currentDraft || currentDraft;
+        if (currentDraft !== portraitFor) { portraitFor = currentDraft; portrait = null; painting = false; send({ type: "get_portrait" }); }
+        presets = msg.presets || []; activePreset = msg.activePreset || "";
         if (typeof msg.busy === "boolean") { busy = msg.busy; busyKind = msg.busyKind || ""; }
         renderChat(); if (screen === "drafts") renderDrafts(); if (screen === "refs") renderRefs(); break;
       case "busy": busy = !!msg.value; busyKind = msg.kind || ""; if (busy) { if (busyKind === "reply") voices = null; stage = ""; errorText = errorRaw = ""; delete thinkOpen.live; live = { text: "", reasoning: "" }; } renderChat(); if (screen === "npc" && busy && busyKind === "npcs") renderNpcs(); if (screen === "refs") renderRefs(); break;
       case "refs_preview": refPreview = msg; if (screen === "refs") renderRefs(); break;
       case "ref_busy": refBusy[msg.id] = !!msg.value; if (screen === "refs") renderRefs(); break;
+      case "ref_dna": {
+        const key = `${msg.draft}:${msg.id}`;
+        const prev = refDna[key] || { open: false };
+        refDna[key] = { ...prev, loaded: true, loading: false, text: msg.dna || "", dnaAt: msg.dnaAt || null };
+        if (screen === "refs" && msg.draft === currentDraft) renderRefs();
+        break;
+      }
       case "preset_blocks": renderPresetBlocks(msg); break;
       case "preset_preview": {
         const info = $("s_pinfo");

@@ -1,4 +1,4 @@
-// Card Forge backend (v0.10). Plain ESM, no build step. `spindle` is a host global.
+// Card Forge backend. Plain ESM, no build step. `spindle` is a host global.
 
 const DEFAULT_INTERVIEW_PROMPT = `You are Card Forge, a collaborative designer of roleplay character cards.
 Talk naturally with the user about the character they want. After each message, respond with one to three focused questions or concrete suggestions about whatever is still undecided: identity, appearance, personality and flaws, speech style, backstory, relationship to {{user}}, setting and scenario, the opening message, content boundaries.
@@ -78,6 +78,7 @@ const aborts = new Map(); // userId -> Set<AbortController>
 const busy = new Set();
 const seq = new Map();
 const kinds = new Map();
+const distillingRef = new Map(); // userId -> refId
 const IDLE_MS = Number(globalThis.__cardforgeIdleMs) || 120000;  // no output from the model
 const TOTAL_MS = Number(globalThis.__cardforgeTotalMs) || 300000; // non-streaming call limit
 function track(userId) {
@@ -185,11 +186,12 @@ async function deleteDraft(id, userId) {
   if (target && Array.isArray(target.messages)) await dropAttachments(attIds(target.messages), userId);
   if (target && Array.isArray(target.refs)) await dropRefs(target.refs.map((r) => r.id), userId);
   try { await spindle.userStorage.delete(`draft-${id}.json`, { userId }); } catch {}
+  try { await spindle.userStorage.delete(portraitPath(id), { userId }); } catch {}
   if (id === st.d._id) {
     if (st.index.items.length) {
       const next = st.index.items[0].id;
       const d = (await readJson(`draft-${next}.json`, userId)) || blankDraft();
-      d.editing = d.editing || null; d._id = next; st.d = d; st.index.current = next;
+      d.editing = d.editing || null; d.refs = Array.isArray(d.refs) ? d.refs : []; d._id = next; st.d = d; st.index.current = next;
     } else {
       const d = blankDraft(); d._id = newId(); st.d = d; st.index.current = d._id;
       st.index.items = [{ id: d._id, title: "New card", updated: Date.now() }];
@@ -600,6 +602,8 @@ Do NOT include creator notes, long plot summaries, or verbatim sentences. Use th
 - Card structure: prose vs markdown vs W++, approximate density/tone
 - Avoid cloning: 3 to 5 unique names, signature props, or canon facts NOT to copy`;
 
+const safeDataAvatar = (v) => (typeof v === "string" && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 60000 ? v : "");
+
 function charAvatarUrl(ch, size = "sm") {
   if (!ch?.id) return "";
   const crop = typeof ch.extensions?.avatar_crop_image_id === "string" ? ch.extensions.avatar_crop_image_id : "";
@@ -909,6 +913,7 @@ async function createOneRef(spec, d, userId) {
     if (!src.card || typeof src.card !== "object") throw new Error("That file had no readable character data.");
     card = sanitizeRefCard(src.card);
     name = card.name || source.fileName || "Card reference";
+    avatar = safeDataAvatar(src.avatar);
   }
 
   const ref = {
@@ -977,6 +982,10 @@ async function handleUpdateRef(id, patch, userId) {
 async function handleRemoveRef(id, userId) {
   const d = await loadDraft(userId);
   const target = str(id);
+  if (distillingRef.get(userId) === target) {
+    send({ type: "error", message: "Wait for DNA distillation to finish (or tap Stop) first." }, userId);
+    return;
+  }
   const before = (d.refs || []).length;
   d.refs = (d.refs || []).filter((x) => x.id !== target);
   if (d.refs.length !== before) {
@@ -990,7 +999,12 @@ async function handleRemoveRef(id, userId) {
 async function handleRefreshRef(id, userId) {
   try {
     const d = await loadDraft(userId);
-    const r = (d.refs || []).find((x) => x.id === str(id));
+    const target = str(id);
+    if (distillingRef.get(userId) === target) {
+      send({ type: "error", message: "Wait for DNA distillation to finish (or tap Stop) first." }, userId);
+      return;
+    }
+    const r = (d.refs || []).find((x) => x.id === target);
     if (!r) return;
     let card = null;
     if (r.source?.kind === "library" && r.source.id) {
@@ -1031,6 +1045,8 @@ async function handleDistillRef(id, userId) {
   const snap = await readJson(refPath(r.id), userId, null);
   if (!snap?.card) { send({ type: "error", message: "Reference snapshot could not be read." }, userId); return; }
   const { ac, release } = track(userId);
+  const draftId = d._id;
+  distillingRef.set(userId, r.id);
   markBusy(userId, "ref");
   send({ type: "ref_busy", id: r.id, value: true }, userId);
   try {
@@ -1040,6 +1056,8 @@ async function handleDistillRef(id, userId) {
       { role: "user", content: `Character name: ${r.name}\n\n${body}` },
     ], userId, ac.signal)).trim();
     if (!dna) throw new Error("empty summary returned");
+    const curDraft = await loadDraft(userId);
+    if (curDraft._id !== draftId || !(curDraft.refs || []).some((x) => x.id === r.id)) return;
     snap.dna = dna;
     snap.dnaAt = Date.now();
     await writeJson(refPath(r.id), snap, userId);
@@ -1047,17 +1065,52 @@ async function handleDistillRef(id, userId) {
     r.useDna = true;
     r.tokens = await calcRefTokenEstimate(r, userId);
     await saveDraft(userId);
+    send({ type: "ref_dna", draft: draftId, id: r.id, dna: snap.dna, dnaAt: snap.dnaAt }, userId);
     send({ type: "notice", message: `Distilled DNA for "${r.name}" (~${r.tokens} tokens).` }, userId);
   } catch (err) {
     if (!cancelled(err)) send({ type: "error", message: `Could not distill DNA: ${err.message}` }, userId);
   } finally {
     release();
+    distillingRef.delete(userId);
     busy.delete(userId);
     send({ type: "ref_busy", id: r.id, value: false }, userId);
     send({ type: "busy", value: false }, userId);
     await pushState(userId);
     await handlePreviewRefs(userId);
   }
+}
+
+async function handleGetRefDna(id, userId) {
+  const d = await loadDraft(userId);
+  const r = (d.refs || []).find((x) => x.id === str(id));
+  if (!r) return;
+  const snap = await readJson(refPath(r.id), userId, null);
+  send({ type: "ref_dna", draft: d._id, id: r.id, dna: str(snap?.dna), dnaAt: snap?.dnaAt || null }, userId);
+}
+
+async function handleSaveRefDna(id, dna, userId) {
+  const d = await loadDraft(userId);
+  const target = str(id);
+  if (distillingRef.get(userId) === target) {
+    send({ type: "error", message: "Wait for DNA distillation to finish (or tap Stop) first." }, userId);
+    return;
+  }
+  const r = (d.refs || []).find((x) => x.id === target);
+  if (!r) return;
+  const snap = await readJson(refPath(r.id), userId, null);
+  if (!snap?.card) { send({ type: "error", message: "Reference snapshot could not be read." }, userId); return; }
+  const clean = str(dna).trim().slice(0, 6000);
+  snap.dna = clean;
+  snap.dnaAt = clean ? Date.now() : null;
+  await writeJson(refPath(r.id), snap, userId);
+  r.hasDna = !!clean;
+  if (!r.hasDna) r.useDna = false;
+  r.tokens = await calcRefTokenEstimate(r, userId);
+  await saveDraft(userId);
+  send({ type: "ref_dna", draft: d._id, id: r.id, dna: snap.dna, dnaAt: snap.dnaAt }, userId);
+  send({ type: "notice", message: clean ? `Saved DNA for "${r.name}" (~${r.tokens} tokens).` : `Cleared DNA for "${r.name}".` }, userId);
+  await pushState(userId);
+  await handlePreviewRefs(userId);
 }
 
 async function handlePreviewRefs(userId) {
@@ -1458,7 +1511,7 @@ async function handleSetPortrait(draftId, dataUrl, userId) {
   let error = "";
   try {
     if (dataUrl) await storePortrait(draftId, dataUrl, userId);
-    else await spindle.userStorage.delete(portraitPath(draftId), userId);
+    else await spindle.userStorage.delete(portraitPath(draftId), { userId });
   } catch (err) { error = `Portrait not saved: ${err.message}`; }
   await sendPortrait(userId, error);
 }
@@ -1739,8 +1792,26 @@ async function handleNpcCard(npc, userId) {
   const [n] = cleanNpcs([npc]);
   if (!n?.name) return;
   const main = currentCard(d);
-  const content = `Make a full character card for ${n.name}, a side character${main?.name ? ` from ${main.name}'s world` : ""}.\n\n${n.content}${main ? `\n\nFor context, ${main.name}: ${str(main.description).slice(0, 1500)}\nSetting: ${str(main.scenario).slice(0, 800)}` : ""}`;
-  await createDraft(userId, { messages: [{ role: "user", content, attachments: [] }] });
+  const parentDraftId = d._id;
+  const parentLibId = d.editing?.id || d.savedId || null;
+  const content = `Make a full character card for ${n.name}, a side character${main?.name ? ` from ${main.name}'s world` : ""}.\n\n${n.content}`;
+  const next = await createDraft(userId, { messages: [{ role: "user", content, attachments: [] }] });
+  if (main) {
+    const note = `Main character in the same world as ${n.name}. Keep setting, factions, and tone compatible without copying ${main.name || "them"}.`;
+    let attached = false;
+    if (parentLibId) {
+      try {
+        await createOneRef({ source: { kind: "library", id: parentLibId, name: main.name || "Main character" }, role: "world", includeLorebook: false, note }, next, userId);
+        attached = true;
+      } catch (err) { log("warn", `npc_card library ref fallback: ${err.message}`); }
+    }
+    if (!attached) {
+      try {
+        await createOneRef({ source: { kind: "draft", id: parentDraftId, name: main.name || "Main character" }, role: "world", includeLorebook: false, note }, next, userId);
+      } catch (err) { log("warn", `npc_card draft ref failed: ${err.message}`); }
+    }
+    await saveDraft(userId);
+  }
   await pushState(userId);
 }
 
@@ -1831,8 +1902,23 @@ async function handleUpdateCard(card, draftId, userId) {
 // ---------- editing existing characters ----------
 async function handleListCharacters(userId) {
   try {
-    const res = await spindle.characters.list({ limit: 1000, userId });
-    const list = (res?.data || []).map((c) => ({ id: c.id, name: str(c.name) || "(unnamed)", avatar: charAvatarUrl(c, "sm") }))
+    const all = [];
+    const seen = new Set();
+    const pageSize = 200;
+    for (let offset = 0; offset < 5000; offset += pageSize) {
+      const res = await spindle.characters.list({ limit: pageSize, offset, userId });
+      const batch = Array.isArray(res?.data) ? res.data : [];
+      let fresh = 0;
+      for (const c of batch) {
+        if (!c?.id || seen.has(c.id)) continue;
+        seen.add(c.id);
+        all.push(c);
+        fresh++;
+      }
+      if (batch.length < pageSize || fresh === 0) break;
+      if (typeof res?.total === "number" && all.length >= res.total) break;
+    }
+    const list = all.map((c) => ({ id: c.id, name: str(c.name) || "(unnamed)", avatar: charAvatarUrl(c, "sm") }))
       .sort((a, b) => a.name.localeCompare(b.name));
     send({ type: "characters", list }, userId);
   } catch (err) {
@@ -2113,10 +2199,14 @@ spindle.onFrontendMessage(async (raw, userId) => {
       case "remove_ref": await handleRemoveRef(raw.id, userId); return;
       case "refresh_ref": await handleRefreshRef(raw.id, userId); return;
       case "distill_ref": await handleDistillRef(raw.id, userId); return;
+      case "get_ref_dna": await handleGetRefDna(raw.id, userId); return;
+      case "save_ref_dna": await handleSaveRefDna(raw.id, raw.dna, userId); return;
       case "preview_refs": await handlePreviewRefs(userId); return;
       case "list_characters": await handleListCharacters(userId); return;
       case "edit_character": await handleEditCharacter(str(raw.id), userId); return;
-      case "reset": await createDraft(userId); await pushState(userId); return;
+      case "reset":
+        if (busy.has(userId)) { send({ type: "error", message: "Wait for the current reply to finish first." }, userId); return; }
+        await createDraft(userId); await pushState(userId); return;
       default: log("warn", `unknown message type ${raw?.type}`);
     }
   } catch (err) {
